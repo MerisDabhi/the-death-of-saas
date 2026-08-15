@@ -1,0 +1,175 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { CATEGORIES, totalMonthlyObsolete, verdictCount, type Company } from '../data/apps';
+import { getApps } from '../lib/db';
+
+const apps = await getApps();
+const TOTAL_APPS = apps.length;
+const TOTAL_MONTHLY_OBSOLETE = totalMonthlyObsolete(apps);
+
+const companies = Array.from(new Set(apps.map((a) => a.company))) as Company[];
+const byCompany = companies
+  .map((c) => ({ company: c, count: apps.filter((a) => a.company === c).length }))
+  .sort((a, b) => b.count - a.count);
+
+const byCategory = CATEGORIES.map((c) => ({
+  ...c,
+  count: apps.filter((a) => a.category === c.name).length,
+}))
+  .filter((c) => c.count > 0)
+  .sort((a, b) => b.count - a.count);
+
+const maxCompany = Math.max(...byCompany.map((c) => c.count));
+const maxCategory = Math.max(...byCategory.map((c) => c.count));
+
+const mostVoted = [...apps].sort((a, b) => b.votes - a.votes).slice(0, 5);
+const priciestKilled = [...apps]
+  .filter((a) => a.verdict === 'KILLED')
+  .sort((a, b) => b.price - a.price)
+  .slice(0, 5);
+
+const killed = verdictCount(apps, 'KILLED');
+const wounded = verdictCount(apps, 'WOUNDED');
+const survived = verdictCount(apps, 'SURVIVED');
+const killRate = Math.round(((killed + wounded) / TOTAL_APPS) * 100);
+---
+
+<Layout title="Stats — TheDeathOfSaaS" description="Aggregate casualty statistics.">
+  <main class="flex-1 w-full max-w-4xl mx-auto px-margin-mobile md:px-8 pt-10 pb-20">
+    <h1 class="font-headline-lg text-4xl md:text-5xl font-bold tracking-tight">The numbers</h1>
+    <p class="mt-3 font-code-sm text-code-sm text-on-surface-variant max-w-xl">
+      Aggregate casualty stats across all {TOTAL_APPS} tracked tools. Placeholder editorial data —
+      updated as the list grows.
+    </p>
+
+    <!-- top stat tiles -->
+    <div class="mt-8 grid grid-cols-2 md:grid-cols-4 gap-3">
+      {
+        (
+          [
+            [TOTAL_APPS, 'tools tracked', '#1b1b1b'],
+            [`${killRate}%`, 'hit by AI', '#f44336'],
+            [`$${TOTAL_MONTHLY_OBSOLETE}`, '/mo replaceable', '#1f6e43'],
+            [survived, 'survivors', '#2e7d32'],
+          ] as const
+        ).map(([n, label, color]) => (
+          <div class="bg-card border border-hair/70 rounded-lg p-5">
+            <div class="font-headline-md text-3xl font-bold" style={`color:${color}`}>
+              {n}
+            </div>
+            <div class="mt-1 font-code-sm text-[10px] uppercase tracking-widest text-on-surface-variant">
+              {label}
+            </div>
+          </div>
+        ))
+      }
+    </div>
+
+    <!-- verdict split bar -->
+    <section class="mt-10">
+      <h2 class="font-headline-sm text-lg font-bold">Verdict split</h2>
+      <div class="mt-3 flex h-8 rounded-lg overflow-hidden font-code-sm text-[10px] font-bold text-white">
+        <div class="bg-[#f44336] flex items-center justify-center" style={`width:${(killed / TOTAL_APPS) * 100}%`}>
+          {killed}
+        </div>
+        <div class="bg-[#ffc107] text-black flex items-center justify-center" style={`width:${(wounded / TOTAL_APPS) * 100}%`}>
+          {wounded}
+        </div>
+        <div class="bg-primary text-on-primary flex items-center justify-center" style={`width:${(survived / TOTAL_APPS) * 100}%`}>
+          {survived}
+        </div>
+      </div>
+      <div class="mt-2 flex gap-4 font-code-sm text-[11px] text-on-surface-variant">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#f44336]"></span>Killed</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#ffc107]"></span>Wounded</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-primary"></span>Survived</span>
+      </div>
+    </section>
+
+    <div class="mt-10 grid md:grid-cols-2 gap-8">
+      <!-- by company -->
+      <section>
+        <h2 class="font-headline-sm text-lg font-bold">Casualties by AI company</h2>
+        <div class="mt-3 flex flex-col gap-2.5">
+          {
+            byCompany.map((c) => (
+              <div class="flex items-center gap-3">
+                <span class="w-20 shrink-0 font-code-sm text-xs text-on-surface-variant">{c.company}</span>
+                <div class="flex-1 bg-surface-container rounded-full h-5 overflow-hidden">
+                  <div
+                    class="h-full bg-primary rounded-full flex items-center justify-end pr-2 font-code-sm text-[10px] font-bold text-on-primary"
+                    style={`width:${(c.count / maxCompany) * 100}%`}
+                  >
+                    {c.count}
+                  </div>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      <!-- by category -->
+      <section>
+        <h2 class="font-headline-sm text-lg font-bold">Casualties by category</h2>
+        <div class="mt-3 flex flex-col gap-2.5">
+          {
+            byCategory.map((c) => (
+              <div class="flex items-center gap-3">
+                <span class="w-28 shrink-0 font-code-sm text-xs text-on-surface-variant flex items-center gap-1 truncate">
+                  <span class="material-symbols-outlined text-[13px]" style={`color:${c.color}`}>
+                    {c.icon}
+                  </span>
+                  {c.name}
+                </span>
+                <div class="flex-1 bg-surface-container rounded-full h-5 overflow-hidden">
+                  <div
+                    class="h-full rounded-full flex items-center justify-end pr-2 font-code-sm text-[10px] font-bold text-white"
+                    style={`width:${(c.count / maxCategory) * 100}%; background:${c.color}`}
+                  >
+                    {c.count}
+                  </div>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+    </div>
+
+    <div class="mt-10 grid md:grid-cols-2 gap-8">
+      <!-- most voted -->
+      <section>
+        <h2 class="font-headline-sm text-lg font-bold">Most-voted casualties</h2>
+        <div class="mt-3 flex flex-col gap-2">
+          {
+            mostVoted.map((a, i) => (
+              <a href={`/app/${a.slug}`} class="flex items-center justify-between gap-3 bg-card border border-hair/70 hover:border-primary/40 rounded-lg p-3 no-underline transition-all">
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <span class="font-code-sm text-xs text-on-surface-variant w-4">{i + 1}</span>
+                  <span class="font-semibold text-sm truncate">{a.name}</span>
+                </span>
+                <span class="font-code-sm text-xs text-on-surface-variant">{a.votes.toLocaleString()} votes</span>
+              </a>
+            ))
+          }
+        </div>
+      </section>
+
+      <!-- priciest killed -->
+      <section>
+        <h2 class="font-headline-sm text-lg font-bold">Priciest to get killed</h2>
+        <div class="mt-3 flex flex-col gap-2">
+          {
+            priciestKilled.map((a) => (
+              <a href={`/app/${a.slug}`} class="flex items-center justify-between gap-3 bg-card border border-hair/70 hover:border-primary/40 rounded-lg p-3 no-underline transition-all">
+                <span class="font-semibold text-sm truncate">{a.name}</span>
+                <span class="font-code-sm text-xs text-[#f44336] font-bold">${a.price}/mo</span>
+              </a>
+            ))
+          }
+        </div>
+      </section>
+    </div>
+  </main>
+</Layout>

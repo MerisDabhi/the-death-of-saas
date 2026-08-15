@@ -1,0 +1,82 @@
+---
+const { path = Astro.url.pathname } = Astro.props;
+const nav = [
+  { label: 'the death list', href: '/' },
+  { label: 'stats', href: '/stats' },
+  { label: 'sponsor', href: '/sponsor' },
+];
+function isActive(href: string) {
+  if (href === '/') return path === '/';
+  return path.startsWith(href);
+}
+---
+
+<header class="w-full z-50 bg-background py-4 border-b-2 border-hair/80">
+  <div
+    class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop flex items-center justify-between"
+  >
+    <div class="flex items-center gap-8">
+      <a
+        href="/"
+        class="font-ui-label-lg text-ui-label-lg tracking-tight uppercase flex items-center gap-2 no-underline text-on-surface"
+      >
+        <img
+          src="/logo-mark.png"
+          alt="The Death of SaaS logo"
+          width="56"
+          height="56"
+          class="w-14 h-14 object-contain shrink-0"
+        />
+        <span>thedeathofsaas</span>
+      </a>
+      <nav
+        class="hidden lg:flex items-center gap-6 font-ui-label-sm text-ui-label-sm text-on-surface-variant"
+      >
+        {
+          nav.map((n) => (
+            <a
+              href={n.href}
+              class={
+                isActive(n.href)
+                  ? 'text-on-surface font-semibold no-underline'
+                  : 'hover:text-on-surface transition-colors no-underline'
+              }
+              aria-current={isActive(n.href) ? 'page' : undefined}
+            >
+              {n.label}
+            </a>
+          ))
+        }
+      </nav>
+    </div>
+    <div class="flex items-center gap-2 sm:gap-4">
+      <button
+        id="theme-toggle"
+        type="button"
+        aria-label="Toggle dark mode"
+        class="flex items-center justify-center w-9 h-9 border border-hair/70 hover:bg-secondary hover:text-on-secondary hover:border-secondary transition-colors text-on-surface-variant"
+      >
+        <span class="material-symbols-outlined text-[18px] dark:hidden">dark_mode</span>
+        <span class="material-symbols-outlined text-[18px] hidden dark:inline">light_mode</span>
+      </button>
+      <a
+        href="/submit"
+        class="flex items-center gap-2 px-3.5 py-2 bg-primary text-on-primary border-2 border-secondary hover:bg-secondary hover:border-secondary text-xs font-ui-label-lg uppercase tracking-wide transition-colors no-underline"
+      >
+        <span class="material-symbols-outlined text-[16px]">add</span> submit a casualty
+      </a>
+    </div>
+  </div>
+</header>
+
+<script>
+  const btn = document.getElementById('theme-toggle');
+  btn?.addEventListener('click', () => {
+    const root = document.documentElement;
+    root.classList.add('theme-anim');
+    const isDark = root.classList.toggle('dark');
+    try {
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    } catch (e) {}
+  });
+</script>

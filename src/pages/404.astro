@@ -1,0 +1,29 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="404 — TheDeathOfSaaS" description="This page joined the casualty list.">
+  <main class="flex-1 w-full max-w-2xl mx-auto px-margin-mobile md:px-8 py-24 flex flex-col items-center text-center gap-5">
+    <div class="font-code-sm text-[11px] uppercase tracking-widest text-primary">error 404</div>
+    <h1 class="font-headline-lg text-[56px] md:text-[80px] leading-none font-bold">
+      <span class="text-primary">404</span>
+    </h1>
+    <p class="font-headline-sm text-xl font-bold">This page joined the casualty list.</p>
+    <p class="font-code-sm text-code-sm text-on-surface-variant max-w-md">
+      Whatever you were looking for got killed, wounded, or never existed. Head back to the list of
+      things AI is coming for.
+    </p>
+    <div class="flex flex-wrap items-center justify-center gap-3 mt-2">
+      <a
+        href="/"
+        class="px-5 py-2.5 bg-primary text-on-primary rounded-full font-ui-label-sm text-sm no-underline hover:opacity-90 transition-all"
+        >← the death list</a
+      >
+      <a
+        href="/submit"
+        class="px-5 py-2.5 bg-surface-container text-on-surface rounded-full font-ui-label-sm text-sm no-underline hover:bg-surface-container-high transition-all"
+        >submit a casualty</a
+      >
+    </div>
+  </main>
+</Layout>

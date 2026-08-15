@@ -1,0 +1,42 @@
+---
+// Sponsor ad rail — shown on both sides of the layout on wide screens.
+const { side = 'left' } = Astro.props;
+const slots = [
+  { tag: 'YOUR TOOL HERE', note: 'Reach 40k indie hackers', accent: true },
+  { tag: 'sponsor slot', note: '$X / week' },
+  { tag: 'sponsor slot', note: '$X / week' },
+];
+---
+
+<aside
+  class:list={[
+    'hidden xl:flex flex-col gap-4 w-40 shrink-0 sticky top-24 self-start',
+    side === 'left' ? 'items-end' : 'items-start',
+  ]}
+  aria-label={`${side} sponsor rail`}
+>
+  <span class="font-code-sm text-[10px] uppercase tracking-widest text-on-surface-variant/50"
+    >// sponsored</span
+  >
+  {
+    slots.map((s) => (
+      <a
+        href="/sponsor"
+        class:list={[
+          'w-40 h-40 rounded-lg flex flex-col items-center justify-center text-center gap-2 p-3 no-underline transition-all border',
+          s.accent
+            ? 'bg-primary/5 border-primary text-primary hover:bg-primary/10'
+            : 'bg-card border-hair/70 text-on-surface-variant hover:border-primary/40',
+        ]}
+      >
+        <span class="material-symbols-outlined text-[20px]">
+          {s.accent ? 'campaign' : 'add'}
+        </span>
+        <span class="font-ui-label-sm text-[11px] uppercase tracking-wide font-semibold">
+          {s.tag}
+        </span>
+        <span class="font-code-sm text-[10px] opacity-70">{s.note}</span>
+      </a>
+    ))
+  }
+</aside>

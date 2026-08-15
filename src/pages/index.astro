@@ -1,0 +1,57 @@
+---
+import Layout from '../layouts/Layout.astro';
+import SponsorRail from '../components/SponsorRail.astro';
+import DeathList from '../components/DeathList.tsx';
+import { CATEGORIES } from '../data/apps';
+import { getApps } from '../lib/db';
+
+const apps = await getApps();
+const TOTAL_APPS = apps.length;
+const categories = CATEGORIES.map((c) => ({ name: c.name, icon: c.icon, color: c.color }));
+
+// The hero "villain" rotates daily. Deterministic by day-of-year so everyone
+// sees the same company on a given day; the inline script re-derives it for the
+// actual viewing date so it stays fresh without a rebuild.
+const COMPANIES = ['OpenAI', 'Anthropic', 'Google', 'xAI', 'SpaceX', 'Meta', 'Microsoft'];
+const now = new Date();
+const dayOfYear = Math.floor(
+  (now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 86400000
+);
+const heroCompany = COMPANIES[dayOfYear % COMPANIES.length];
+---
+
+<Layout>
+  <main class="flex-1 w-full flex flex-col items-center pt-14 pb-20">
+    <!-- Compact question hero -->
+    <div class="max-w-3xl w-full px-margin-mobile md:px-8 flex flex-col items-center text-center gap-5 mb-12">
+      <h1 class="font-headline-lg text-[clamp(2rem,7vw,3.75rem)] leading-[1.03] tracking-tight font-bold text-on-surface text-balance">
+        Can <span id="hero-company" class="text-primary">{heroCompany}</span> kill
+        <span class="border-b-4 border-primary inline-block w-[clamp(60px,12vw,110px)] align-middle"></span>?
+      </h1>
+      <script is:inline>
+        (function () {
+          var C = ['OpenAI', 'Anthropic', 'Google', 'xAI', 'SpaceX', 'Meta', 'Microsoft'];
+          var now = new Date();
+          var d = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+          var el = document.getElementById('hero-company');
+          if (el) el.textContent = C[d % C.length];
+        })();
+      </script>
+      <p class="font-code-sm text-code-sm text-on-surface-variant max-w-xl opacity-80">
+        {TOTAL_APPS} apps. One question each: can AI build you a replacement today, or is it still
+        worth paying for?
+      </p>
+    </div>
+
+    <!-- Main body: sponsor rail + list + sponsor rail -->
+    <div
+      class="w-full max-w-[1440px] px-margin-mobile md:px-8 mx-auto grid grid-cols-1 xl:grid-cols-[10rem_minmax(0,1fr)_10rem] gap-8 items-start"
+    >
+      <SponsorRail side="left" />
+      <div class="min-w-0 w-full max-w-4xl mx-auto">
+        <DeathList apps={apps} categories={categories} client:load />
+      </div>
+      <SponsorRail side="right" />
+    </div>
+  </main>
+</Layout>

@@ -1,0 +1,218 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import SponsorRail from '../../components/SponsorRail.astro';
+import VoteButton from '../../components/VoteButton.tsx';
+import { VERDICT_META, logoUrl, type App } from '../../data/apps';
+import { getApps } from '../../lib/db';
+
+export async function getStaticPaths() {
+  const apps = await getApps();
+  return apps.map((app) => ({ params: { slug: app.slug }, props: { app, apps } }));
+}
+
+const { app, apps } = Astro.props as { app: App; apps: App[] };
+const v = VERDICT_META[app.verdict];
+const logo = logoUrl(app.domain);
+
+const verdictBlurb: Record<string, string> = {
+  KILLED: 'A native AI feature replaced the core job this tool was paid for. Hard to justify the subscription today.',
+  WOUNDED: 'The headline capability is now bundled elsewhere, but the product still holds real value in the margins.',
+  SURVIVED: 'The AI came for it and missed. The moat — workflow, data, taste, or trust — held.',
+};
+
+const dateFmt = new Date(app.date).toLocaleDateString('en-US', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+});
+
+// related: same category, different app
+const related = apps.filter((a) => a.category === app.category && a.slug !== app.slug).slice(0, 4);
+---
+
+<Layout
+  title={`${app.name} — ${app.verdict} · TheDeathOfSaaS`}
+  description={app.tagline}
+  image={`/og/${app.slug}.png`}
+>
+  <main class="flex-1 w-full flex justify-center gap-6 px-margin-mobile md:px-8 pt-8 pb-20">
+    <SponsorRail side="left" />
+
+    <article class="flex-1 min-w-0 max-w-3xl">
+      <!-- breadcrumb -->
+      <a
+        href="/"
+        class="font-code-sm text-xs text-on-surface-variant hover:text-on-surface no-underline inline-flex items-center gap-1"
+      >
+        <span class="material-symbols-outlined text-[14px]">arrow_back</span> the death list
+      </a>
+
+      <!-- header -->
+      <div class="mt-5 flex items-start justify-between gap-4 flex-wrap">
+        <div class="flex items-center gap-4">
+          <div
+            class="relative w-14 h-14 rounded-lg flex items-center justify-center shrink-0 text-xl font-bold overflow-hidden"
+            style={`background-color:${app.logoBg}`}
+          >
+            {app.initial}
+            {
+              logo && (
+                <img
+                  src={logo}
+                  alt={`${app.name} logo`}
+                  loading="lazy"
+                  class="absolute inset-0 w-full h-full object-contain p-2 bg-card"
+                  onerror="this.remove()"
+                />
+              )
+            }
+          </div>
+          <div>
+            <h1 class="font-headline-md text-3xl md:text-4xl font-bold leading-none">
+              {app.name}
+            </h1>
+            <div
+              class="mt-2 font-code-sm text-xs text-on-surface-variant flex items-center gap-1.5"
+            >
+              <span class="material-symbols-outlined text-[14px]" style={`color:${app.categoryColor}`}>
+                {app.categoryIcon}
+              </span>
+              {app.category} · {app.price === 0 ? 'free tier' : `$${app.price}/mo`}
+            </div>
+          </div>
+        </div>
+        <span
+          class={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-code-sm text-xs font-bold ${v.bg} ${v.text}`}
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80"></span>
+          {app.verdict}
+        </span>
+      </div>
+
+      <p class="mt-6 font-body-md text-base text-on-surface leading-relaxed">{app.tagline}</p>
+
+      <!-- verdict callout -->
+      <div
+        class="mt-6 rounded-lg border p-4 flex gap-3 items-start"
+        style={`border-color:${v.dot}33; background:${v.dot}0d`}
+      >
+        <span class="material-symbols-outlined text-[20px]" style={`color:${v.dot}`}>gavel</span>
+        <div>
+          <div class="font-code-sm text-[10px] uppercase tracking-widest" style={`color:${v.dot}`}>
+            Verdict: {app.verdict}
+          </div>
+          <p class="mt-1 font-code-sm text-code-sm text-on-surface-variant">
+            {verdictBlurb[app.verdict]}
+          </p>
+        </div>
+      </div>
+
+      <!-- fact grid -->
+      <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {
+          [
+            ['Threatened by', app.company],
+            ['Since', dateFmt],
+            ['Price', app.price === 0 ? 'free' : `$${app.price}/mo`],
+            ['Category', app.category],
+          ].map(([k, val]) => (
+            <div class="bg-card border border-hair/70 rounded-lg p-3">
+              <div class="font-code-sm text-[9px] uppercase tracking-widest text-on-surface-variant/60">
+                {k}
+              </div>
+              <div class="mt-1 font-code-sm text-sm font-semibold truncate">{val}</div>
+            </div>
+          ))
+        }
+      </div>
+
+      <!-- the threat -->
+      <section class="mt-9">
+        <h2 class="font-headline-sm text-lg font-bold flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px] text-primary">bolt</span>
+          What replaced it
+        </h2>
+        <div class="mt-2 bg-surface-container rounded-lg p-4 font-code-sm text-code-sm text-on-surface">
+          <span class="text-primary font-bold">{app.company}</span> — {app.threat}
+        </div>
+      </section>
+
+      <!-- backstory -->
+      <section class="mt-9">
+        <h2 class="font-headline-sm text-lg font-bold flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px] text-primary">history_edu</span>
+          The backstory
+        </h2>
+        <p class="mt-2 font-body-md text-[15px] leading-relaxed text-on-surface-variant">
+          {app.backstory}
+        </p>
+      </section>
+
+      <!-- vote + share -->
+      <section class="mt-10 flex flex-wrap items-center gap-4 border-t border-hair/70 pt-6">
+        <VoteButton slug={app.slug} initial={app.votes} client:visible />
+        <span class="font-code-sm text-xs text-on-surface-variant"
+          >Agree with the verdict? Cast a vote.</span
+        >
+        {
+          app.domain && (
+            <a
+              href={`https://${app.domain}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="ml-auto inline-flex items-center gap-1.5 font-code-sm text-xs text-on-surface-variant hover:text-primary no-underline"
+            >
+              visit {app.domain}
+              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+            </a>
+          )
+        }
+      </section>
+
+      <!-- related -->
+      {
+        related.length > 0 && (
+          <section class="mt-12">
+            <h2 class="font-code-sm text-[10px] uppercase tracking-widest text-on-surface-variant/60">
+              More {app.category} casualties
+            </h2>
+            <div class="mt-3 grid sm:grid-cols-2 gap-2">
+              {related.map((r) => (
+                <a
+                  href={`/app/${r.slug}`}
+                  class="flex items-center justify-between gap-3 bg-card border border-hair/70 hover:border-primary/40 rounded-lg p-3 no-underline transition-all"
+                >
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div
+                      class="relative w-6 h-6 flex items-center justify-center shrink-0 text-[10px] font-bold overflow-hidden"
+                      style={`background-color:${r.logoBg}`}
+                    >
+                      {r.initial}
+                      {logoUrl(r.domain) && (
+                        <img
+                          src={logoUrl(r.domain)}
+                          alt=""
+                          loading="lazy"
+                          class="absolute inset-0 w-full h-full object-contain p-0.5 bg-card"
+                          onerror="this.remove()"
+                        />
+                      )}
+                    </div>
+                    <span class="font-semibold text-sm truncate">{r.name}</span>
+                  </div>
+                  <span
+                    class={`px-2 py-0.5 rounded-full font-code-sm text-[9px] font-bold ${VERDICT_META[r.verdict].bg} ${VERDICT_META[r.verdict].text}`}
+                  >
+                    {r.verdict}
+                  </span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )
+      }
+    </article>
+
+    <SponsorRail side="right" />
+  </main>
+</Layout>

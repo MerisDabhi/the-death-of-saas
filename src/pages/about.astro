@@ -1,0 +1,45 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="About — TheDeathOfSaaS" description="Why this list exists.">
+  <main class="flex-1 w-full max-w-2xl mx-auto px-margin-mobile md:px-8 pt-10 pb-20">
+    <h1 class="font-headline-lg text-4xl md:text-5xl font-bold tracking-tight">About the list</h1>
+
+    <div class="mt-6 flex flex-col gap-5 font-body-md text-[15px] leading-relaxed text-on-surface-variant">
+      <p>
+        Every week, a major AI company ships a native feature that quietly replaces a tool someone
+        was paying for. A paraphraser here. A meeting recap there. A "chat with your PDF" button
+        that used to be a $5/mo subscription.
+      </p>
+      <p>
+        <span class="text-on-surface font-semibold">TheDeathOfSaaS</span> is a running casualty list.
+        For each tracked tool we ask one question — did AI just make this obsolete? — and give it a
+        verdict:
+      </p>
+      <ul class="flex flex-col gap-3 my-2">
+        <li class="flex items-start gap-3">
+          <span class="mt-0.5 px-2 py-0.5 rounded-full bg-[#f44336] text-white font-code-sm text-[10px] font-bold">KILLED</span>
+          <span>A native feature replaced the core job. The subscription is hard to justify.</span>
+        </li>
+        <li class="flex items-start gap-3">
+          <span class="mt-0.5 px-2 py-0.5 rounded-full bg-[#ffc107] text-black font-code-sm text-[10px] font-bold">WOUNDED</span>
+          <span>The headline capability got commoditized, but the product still holds value in the margins.</span>
+        </li>
+        <li class="flex items-start gap-3">
+          <span class="mt-0.5 px-2 py-0.5 rounded-full bg-primary text-on-primary font-code-sm text-[10px] font-bold">SURVIVED</span>
+          <span>The AI came for it and missed — the workflow, data, taste, or trust held.</span>
+        </li>
+      </ul>
+      <p>
+        It's slightly irreverent on purpose. But the verdicts try to be fair: plenty of tools
+        survive AI feature creep because a model call was never the real moat.
+      </p>
+      <p class="text-sm text-on-surface-variant/70 border-t border-hair/70 pt-5">
+        The current data is editorial placeholder — verdicts, prices, and vote counts are
+        illustrative while the list is built out. Spot something wrong or missing?
+        <a href="/submit" class="text-primary hover:underline">Submit a correction.</a>
+      </p>
+    </div>
+  </main>
+</Layout>

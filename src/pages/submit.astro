@@ -1,0 +1,115 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { CATEGORIES } from '../data/apps';
+---
+
+<Layout title="Submit a casualty — TheDeathOfSaaS" description="Nominate a SaaS tool that AI just made obsolete.">
+  <main class="flex-1 w-full max-w-2xl mx-auto px-margin-mobile md:px-8 pt-10 pb-20">
+    <span class="font-code-sm text-[11px] uppercase tracking-widest text-primary">// submit</span>
+    <h1 class="mt-3 font-headline-lg text-4xl md:text-5xl font-bold tracking-tight">
+      Nominate a casualty
+    </h1>
+    <p class="mt-3 font-code-sm text-code-sm text-on-surface-variant">
+      Spotted a tool that a native AI feature just made pointless? Add it to the list. We review
+      every submission before it goes live.
+    </p>
+
+    <form id="submit-form" class="mt-8 flex flex-col gap-4">
+      <label class="flex flex-col gap-1.5">
+        <span class="font-code-sm text-[11px] uppercase tracking-widest text-on-surface-variant">Tool name *</span>
+        <input id="f-name" required type="text" placeholder="e.g. Jasper"
+          class="bg-card border border-hair/70 rounded-lg py-2.5 px-3 font-code-sm text-code-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40" />
+      </label>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <label class="flex flex-col gap-1.5">
+          <span class="font-code-sm text-[11px] uppercase tracking-widest text-on-surface-variant">Category</span>
+          <select id="f-category" class="bg-card border border-hair/70 rounded-lg py-2.5 px-3 font-code-sm text-code-sm focus:outline-none focus:ring-2 focus:ring-primary/30">
+            {CATEGORIES.map((c) => <option value={c.name}>{c.name}</option>)}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-code-sm text-[11px] uppercase tracking-widest text-on-surface-variant">Monthly price (USD)</span>
+          <input id="f-price" type="number" min="0" placeholder="20"
+            class="bg-card border border-hair/70 rounded-lg py-2.5 px-3 font-code-sm text-code-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40" />
+        </label>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <label class="flex flex-col gap-1.5">
+          <span class="font-code-sm text-[11px] uppercase tracking-widest text-on-surface-variant">Threatened by</span>
+          <select id="f-company" class="bg-card border border-hair/70 rounded-lg py-2.5 px-3 font-code-sm text-code-sm focus:outline-none focus:ring-2 focus:ring-primary/30">
+            <option>OpenAI</option><option>Anthropic</option><option>xAI</option><option>Google</option><option>Other</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-code-sm text-[11px] uppercase tracking-widest text-on-surface-variant">Your verdict</span>
+          <select id="f-verdict" class="bg-card border border-hair/70 rounded-lg py-2.5 px-3 font-code-sm text-code-sm focus:outline-none focus:ring-2 focus:ring-primary/30">
+            <option>KILLED</option><option>WOUNDED</option><option>SURVIVED</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="flex flex-col gap-1.5">
+        <span class="font-code-sm text-[11px] uppercase tracking-widest text-on-surface-variant">What replaced it? *</span>
+        <textarea id="f-threat" required rows="3" placeholder="Which native AI feature / launch made it obsolete, and when?"
+          class="bg-card border border-hair/70 rounded-lg py-2.5 px-3 font-code-sm text-code-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 resize-none"></textarea>
+      </label>
+
+      <button id="f-submit" type="submit"
+        class="mt-2 self-start px-6 py-2.5 bg-primary text-on-primary rounded-full font-ui-label-sm text-sm hover:opacity-90 transition-all border-none disabled:opacity-60">
+        Submit for review
+      </button>
+      <p id="f-error" class="hidden font-code-sm text-[11px] text-error"></p>
+      <p class="font-code-sm text-[11px] text-on-surface-variant/70">
+        Saved to our review queue — nothing goes live until we vet it.
+      </p>
+    </form>
+
+    <script>
+      import { supabase } from '../lib/supabase';
+
+      const form = document.getElementById('submit-form') as HTMLFormElement | null;
+      const val = (id: string) =>
+        (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value ?? '';
+
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('f-submit') as HTMLButtonElement;
+        const err = document.getElementById('f-error') as HTMLElement;
+        err.classList.add('hidden');
+        btn.disabled = true;
+        btn.textContent = 'Submitting…';
+
+        const priceRaw = val('f-price');
+        const { error } = await supabase.from('submissions').insert({
+          name: val('f-name').trim(),
+          category: val('f-category') || null,
+          price: priceRaw ? Number(priceRaw) : null,
+          company: val('f-company') || null,
+          verdict: val('f-verdict') || null,
+          threat: val('f-threat').trim(),
+        });
+
+        if (error) {
+          err.textContent = 'Something went wrong — please try again.';
+          err.classList.remove('hidden');
+          btn.disabled = false;
+          btn.textContent = 'Submit for review';
+          return;
+        }
+        form.classList.add('hidden');
+        document.getElementById('submit-done')?.classList.remove('hidden');
+      });
+    </script>
+
+    <div id="submit-done" class="hidden mt-8 bg-primary/[0.05] border border-primary/30 rounded-lg p-6 text-center">
+      <span class="material-symbols-outlined text-[32px] text-primary">check_circle</span>
+      <h2 class="mt-2 font-headline-sm text-xl font-bold">Nomination received</h2>
+      <p class="mt-1 font-code-sm text-code-sm text-on-surface-variant">
+        Thanks — we’ll review it and add it to the death list if it checks out.
+      </p>
+      <a href="/" class="mt-4 inline-block font-code-sm text-xs text-primary hover:underline">← back to the list</a>
+    </div>
+  </main>
+</Layout>

@@ -1,0 +1,120 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getApps } from '../lib/db';
+
+const TOTAL_APPS = (await getApps()).length;
+const SPONSOR_EMAIL = 'merisdabhi00@gmail.com';
+
+const tiers = [
+  {
+    name: 'Side rail',
+    price: '$120',
+    unit: '/ week',
+    features: ['150×150 slot on both rails', 'Shown site-wide', 'Logo + one-line pitch', 'Rotates with ≤2 others'],
+    accent: false,
+  },
+  {
+    name: 'Featured casualty',
+    price: '$260',
+    unit: '/ week',
+    features: ['Top-of-list highlight card', 'Both side rails included', 'Featured verdict placement', 'Newsletter mention'],
+    accent: true,
+  },
+  {
+    name: 'Takeover',
+    price: '$600',
+    unit: '/ week',
+    features: ['Exclusive — no other sponsors', 'All rail + featured slots', 'Custom accent color', 'Dedicated newsletter blast'],
+    accent: false,
+  },
+];
+
+function sponsorHref(tier: (typeof tiers)[number]) {
+  const subject = encodeURIComponent(`Sponsor inquiry: ${tier.name}`);
+  const body = encodeURIComponent(
+    `Hi,\n\nI’m interested in the ${tier.name} sponsor plan (${tier.price} ${tier.unit}).\n\nPlease share availability and next steps.\n\nThanks,`,
+  );
+  return `mailto:${SPONSOR_EMAIL}?subject=${subject}&body=${body}`;
+}
+---
+
+<Layout title="Sponsor — TheDeathOfSaaS" description="Put your tool in front of indie hackers and AI-native builders.">
+  <main class="flex-1 w-full max-w-4xl mx-auto px-margin-mobile md:px-8 pt-10 pb-20">
+    <div class="text-center max-w-2xl mx-auto">
+      <span class="font-code-sm text-[11px] uppercase tracking-widest text-primary">// sponsor</span>
+      <h1 class="mt-3 font-headline-lg text-4xl md:text-5xl font-bold tracking-tight">
+        Sell to the people who kill SaaS for fun
+      </h1>
+      <p class="mt-4 font-code-sm text-code-sm text-on-surface-variant">
+        TheDeathOfSaaS is read by indie hackers, SaaS founders, and builders who follow every AI
+        launch. If your tool is on the list — or should be — this is your audience. We track
+        {TOTAL_APPS} tools and counting.
+      </p>
+    </div>
+
+    <!-- audience stats -->
+    <div class="mt-10 grid grid-cols-3 gap-3 max-w-2xl mx-auto">
+      {
+        [
+          ['40k+', 'monthly readers'],
+          ['68%', 'founders / builders'],
+          ['1 in 3', 'ships AI products'],
+        ].map(([n, l]) => (
+          <div class="bg-card border border-hair/70 rounded-lg p-4 text-center">
+            <div class="font-headline-md text-2xl font-bold text-primary">{n}</div>
+            <div class="mt-1 font-code-sm text-[10px] uppercase tracking-widest text-on-surface-variant">{l}</div>
+          </div>
+        ))
+      }
+    </div>
+
+    <!-- tiers -->
+    <div class="mt-10 grid md:grid-cols-3 gap-4">
+      {
+        tiers.map((t) => (
+          <div
+            class:list={[
+              'rounded-xl border p-6 flex flex-col',
+              t.accent ? 'border-primary bg-primary/[0.04]' : 'border-hair/70 bg-card',
+            ]}
+          >
+            {t.accent && (
+              <span class="self-start px-2 py-0.5 rounded-full bg-primary text-on-primary font-code-sm text-[9px] font-bold uppercase tracking-wide mb-3">
+                most popular
+              </span>
+            )}
+            <h3 class="font-headline-sm text-xl font-bold">{t.name}</h3>
+            <div class="mt-2 flex items-baseline gap-1">
+              <span class="font-headline-md text-3xl font-bold text-primary">{t.price}</span>
+              <span class="font-code-sm text-xs text-on-surface-variant">{t.unit}</span>
+            </div>
+            <ul class="mt-4 flex flex-col gap-2 flex-1">
+              {t.features.map((f) => (
+                <li class="flex items-start gap-2 font-code-sm text-xs text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[15px] text-primary shrink-0">check</span>
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <a
+              href={sponsorHref(t)}
+              class:list={[
+                'mt-5 text-center py-2.5 rounded-full font-ui-label-sm text-sm no-underline transition-all',
+                t.accent
+                  ? 'bg-primary text-on-primary hover:opacity-90'
+                  : 'bg-surface-container text-on-surface hover:bg-surface-container-high',
+              ]}
+            >
+              Book this slot
+            </a>
+          </div>
+        ))
+      }
+    </div>
+
+    <p class="mt-8 text-center font-code-sm text-xs text-on-surface-variant">
+      Custom deals, longer runs, or newsletter-only? →
+      <a href={`mailto:${SPONSOR_EMAIL}`} class="text-primary hover:underline">{SPONSOR_EMAIL}</a>
+    </p>
+  </main>
+</Layout>
