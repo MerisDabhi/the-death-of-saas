@@ -132,9 +132,23 @@ const related = apps.filter((a) => a.category === app.category && a.slug !== app
           <span class="material-symbols-outlined text-[18px] text-primary">bolt</span>
           What replaced it
         </h2>
-        <div class="mt-2 bg-surface-container rounded-lg p-4 font-code-sm text-code-sm text-on-surface">
+        <div class="mt-2 bg-surface-container p-4 font-code-sm text-code-sm text-on-surface">
           <span class="text-primary font-bold">{app.company}</span> — {app.threat}
         </div>
+        {
+          app.sourceUrl && (
+            <a
+              href={app.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-2 inline-flex items-center gap-1.5 font-code-sm text-xs text-secondary hover:underline no-underline"
+            >
+              <span class="material-symbols-outlined text-[14px]">receipt_long</span>
+              receipts — read the reporting
+              <span class="material-symbols-outlined text-[13px]">open_in_new</span>
+            </a>
+          )
+        }
       </section>
 
       <!-- backstory -->

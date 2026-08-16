@@ -22,7 +22,7 @@ export default function DeathList({ apps, categories }: Props) {
   const [category, setCategory] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<Verdict | 'ALL'>('ALL');
   const [company, setCompany] = useState<string | null>(null);
-  const [sort, setSort] = useState<SortKey>('votes');
+  const [sort, setSort] = useState<SortKey>('date');
   const [placeholder, setPlaceholder] = useState('Type an app…  (⌘K)');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -254,12 +254,12 @@ export default function DeathList({ apps, categories }: Props) {
       {/* Table header */}
       <div className="hidden md:grid grid-cols-12 gap-4 py-2 px-4 font-code-sm text-[10px] text-on-surface-variant uppercase tracking-wider">
         <div className="col-span-1">#</div>
-        <div className="col-span-3">App</div>
-        <div className="col-span-3">Category</div>
-        <div className="col-span-2">Price</div>
+        <div className="col-span-4">App</div>
+        <div className="col-span-3">What replaced it</div>
+        <div className="col-span-1">Price</div>
         <div className="col-span-3 flex justify-between">
           <span>Verdict</span>
-          <span>Votes</span>
+          <span>Vote</span>
         </div>
       </div>
 
@@ -274,7 +274,7 @@ export default function DeathList({ apps, categories }: Props) {
             <div className="hidden md:block col-span-1 font-code-sm text-xs text-on-surface-variant">
               {String(i + 1).padStart(2, '0')}
             </div>
-            <div className="col-span-8 md:col-span-3 flex items-center gap-3">
+            <div className="col-span-8 md:col-span-4 flex items-center gap-3">
               <div
                 className="relative w-7 h-7 rounded flex items-center justify-center shrink-0 text-[11px] font-bold overflow-hidden"
                 style={{ backgroundColor: a.logoBg }}
@@ -294,22 +294,25 @@ export default function DeathList({ apps, categories }: Props) {
               </div>
               <div className="min-w-0">
                 <div className="font-semibold text-on-surface truncate">{a.name}</div>
-                <div className="md:hidden font-code-sm text-[10px] text-on-surface-variant truncate">
-                  {a.category} · ${a.price}/mo
+                <div className="font-code-sm text-[10px] text-on-surface-variant truncate flex items-center gap-1">
+                  <span
+                    className="material-symbols-outlined text-[12px]"
+                    style={{ color: a.categoryColor }}
+                  >
+                    {a.categoryIcon}
+                  </span>
+                  {a.category}
+                  <span className="md:hidden">· ${a.price}/mo</span>
                 </div>
               </div>
             </div>
-            <div className="hidden md:flex col-span-3 font-code-sm text-xs text-on-surface-variant items-center gap-1.5">
-              <span
-                className="material-symbols-outlined text-[14px]"
-                style={{ color: a.categoryColor }}
-              >
-                {a.categoryIcon}
-              </span>
-              {a.category}
+            <div className="hidden md:block col-span-3 font-code-sm text-xs text-on-surface-variant leading-snug">
+              <span className="text-on-surface font-semibold">{a.company}</span>
+              <span className="opacity-50"> — </span>
+              <span className="line-clamp-2">{a.threat}</span>
             </div>
-            <div className="hidden md:block col-span-2 font-code-sm text-xs">
-              {a.price === 0 ? 'free' : `$${a.price}/mo`}
+            <div className="hidden md:block col-span-1 font-code-sm text-xs whitespace-nowrap">
+              {a.price === 0 ? 'free' : `$${a.price}`}
             </div>
             <div className="col-span-4 md:col-span-3 flex justify-end md:justify-between items-center gap-2">
               <span

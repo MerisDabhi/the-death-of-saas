@@ -83,6 +83,10 @@ export const CATEGORIES = [
   { name: 'Email', icon: 'mail', color: '#ec407a' },
   { name: 'Finance', icon: 'payments', color: '#26a69a' },
   { name: 'Forms', icon: 'ballot', color: '#8d6e63' },
+  { name: 'Education', icon: 'school', color: '#5c6bc0' },
+  { name: 'Stock Media', icon: 'photo_library', color: '#ab47bc' },
+  { name: 'Website Builders', icon: 'language', color: '#0288d1' },
+  { name: 'Project Mgmt', icon: 'view_kanban', color: '#546e7a' },
 ] as const;
 
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.name, c])) as Record<
