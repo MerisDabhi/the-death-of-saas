@@ -28,7 +28,7 @@ export const GET: APIRoute = async ({ site }) => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
-    <title>TheDeathOfSaaS — the casualty list</title>
+    <title>The Death of SaaS — the casualty list</title>
     <link>${base}</link>
     <description>SaaS tools rendered obsolete, wounded, or surviving as AI companies ship native features.</description>
     <language>en</language>

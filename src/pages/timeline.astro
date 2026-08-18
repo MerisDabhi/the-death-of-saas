@@ -1,0 +1,118 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PageHero from '../components/PageHero.astro';
+import { timelineBuckets, VERDICT_META, COMPANY_META, logoUrl } from '../data/apps';
+import { getApps } from '../lib/db';
+
+const apps = await getApps();
+const buckets = timelineBuckets(apps);
+const max = Math.max(...buckets.map((b) => b.apps.length), 1);
+const worst = buckets.reduce((a, b) => (b.apps.length > a.apps.length ? b : a), buckets[0]);
+
+const QNAME: Record<number, string> = { 1: 'Jan–Mar', 2: 'Apr–Jun', 3: 'Jul–Sep', 4: 'Oct–Dec' };
+---
+
+<Layout
+  title="The kill timeline — when each AI launch took a category · The Death of SaaS"
+  description="A quarter-by-quarter chronology of the AI launches that made software subscriptions optional."
+  glow={false}
+>
+  <main class="w-full flex-1">
+    <PageHero
+      eyebrow="chronology"
+      title="The kill timeline"
+      lede={`Every entry in the archive is dated to the launch that changed its economics. ${worst ? `The worst quarter so far was ${worst.key.replace('-', ' ')}, with ${worst.apps.length} tools affected.` : ''}`}
+    >
+      <!-- sparkline of quarters -->
+      <div class="mt-8 flex items-end gap-1 overflow-x-auto rounded-xl border border-hair bg-card p-4">
+        {
+          [...buckets].reverse().map((b) => (
+            <a
+              href={`#${b.key}`}
+              title={`${b.key}: ${b.apps.length} tools`}
+              class="group flex min-w-[26px] flex-1 flex-col items-center gap-1.5 no-underline"
+            >
+              <span class="tnum font-mono text-[9px] text-faint opacity-0 transition-opacity group-hover:opacity-100">
+                {b.apps.length}
+              </span>
+              <span
+                class="w-full rounded-t bg-killed/70 transition-colors group-hover:bg-killed"
+                style={`height:${Math.max(6, (b.apps.length / max) * 90)}px`}
+              />
+              <span class="font-mono text-[8.5px] text-faint">
+                {String(b.year).slice(2)}Q{b.quarter}
+              </span>
+            </a>
+          ))
+        }
+      </div>
+    </PageHero>
+
+    <div class="mx-auto max-w-4xl px-margin-mobile py-12 md:px-margin-desktop">
+      <ol class="relative border-l border-hair pl-6">
+        {
+          buckets.map((b) => (
+            <li id={b.key} class="relative scroll-mt-24 pb-12 last:pb-0">
+              <span class="absolute -left-[1.83rem] top-1.5 grid h-3 w-3 place-items-center rounded-full border-2 border-background bg-primary" />
+              <div class="flex flex-wrap items-baseline gap-3">
+                <h2 class="font-display text-[30px] leading-none text-on-surface">
+                  {b.year} <span class="text-faint">Q{b.quarter}</span>
+                </h2>
+                <span class="font-mono text-[11px] text-faint">
+                  {QNAME[b.quarter]} · {b.apps.length} tools ·{' '}
+                  <span class="text-killed">{b.killed} killed</span>
+                  {b.spend > 0 && <> · <span class="tnum text-primary">${b.spend.toLocaleString()}/mo</span></>}
+                </span>
+              </div>
+
+              <div class="mt-4 flex flex-col gap-1.5">
+                {b.apps.map((a) => (
+                  <a
+                    href={`/app/${a.slug}`}
+                    class="card-i flex items-center gap-3 px-3.5 py-2.5 no-underline"
+                  >
+                    <div
+                      class="relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-md border border-hair text-[10px] font-semibold text-white/80"
+                      style={`background-color:${a.logoBg}`}
+                    >
+                      {a.initial}
+                      {logoUrl(a.domain) && (
+                        <img
+                          src={logoUrl(a.domain)}
+                          alt=""
+                          loading="lazy"
+                          class="absolute inset-0 h-full w-full bg-card object-contain p-1"
+                          onerror="this.remove()"
+                        />
+                      )}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-2">
+                        <span class="truncate text-[14px] font-medium text-on-surface">{a.name}</span>
+                        <span
+                          class="shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[8.5px] font-semibold"
+                          style={`color: rgb(${VERDICT_META[a.verdict].cssVar}); border-color: rgb(${VERDICT_META[a.verdict].cssVar} / 0.35); background: rgb(${VERDICT_META[a.verdict].cssVar} / 0.1)`}
+                        >
+                          {a.verdict}
+                        </span>
+                      </div>
+                      <div class="clamp-2 mt-0.5 font-mono text-[11px] leading-snug text-faint">
+                        <span style={`color:${COMPANY_META[a.company]?.color ?? '#98A1AE'}`}>
+                          {a.company}
+                        </span>{' '}
+                        — {a.threat}
+                      </div>
+                    </div>
+                    <span class="tnum hidden shrink-0 font-mono text-[11px] text-faint sm:block">
+                      {a.date}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </main>
+</Layout>

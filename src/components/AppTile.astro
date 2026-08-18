@@ -1,0 +1,51 @@
+---
+import { VERDICT_META, logoUrl, type App } from '../data/apps';
+interface Props { app: App; showTagline?: boolean }
+const { app, showTagline = true } = Astro.props as Props;
+const v = VERDICT_META[app.verdict];
+const logo = logoUrl(app.domain);
+---
+
+<a href={`/app/${app.slug}`} class="card-i group flex flex-col gap-3 p-4 no-underline">
+  <div class="flex items-start justify-between gap-3">
+    <div class="flex min-w-0 items-center gap-3">
+      <div
+        class="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-hair text-[12px] font-semibold text-white/80"
+        style={`background-color:${app.logoBg}`}
+      >
+        {app.initial}
+        {
+          logo && (
+            <img
+              src={logo}
+              alt=""
+              loading="lazy"
+              class="absolute inset-0 h-full w-full bg-card object-contain p-1.5"
+              onerror="this.remove()"
+            />
+          )
+        }
+      </div>
+      <div class="min-w-0">
+        <div class="truncate font-medium text-on-surface">{app.name}</div>
+        <div class="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-faint">
+          <span class="material-symbols-outlined text-[12px]" style={`color:${app.categoryColor}`}>
+            {app.categoryIcon}
+          </span>
+          <span class="truncate">{app.category}</span>
+        </div>
+      </div>
+    </div>
+    <span
+      class="shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold"
+      style={`color: rgb(${v.cssVar}); border-color: rgb(${v.cssVar} / 0.35); background: rgb(${v.cssVar} / 0.1)`}
+    >
+      {app.verdict}
+    </span>
+  </div>
+  {showTagline && <p class="clamp-3 text-[13px] leading-relaxed text-on-surface-variant">{app.tagline}</p>}
+  <div class="mt-auto flex items-center justify-between border-t border-hair pt-3 font-mono text-[11px] text-faint">
+    <span>{app.company} · {app.date.slice(0, 7)}</span>
+    <span class="tnum">{app.price === 0 ? 'free' : `$${app.price}/mo`}</span>
+  </div>
+</a>

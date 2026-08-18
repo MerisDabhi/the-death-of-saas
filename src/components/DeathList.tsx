@@ -1,32 +1,72 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { logoUrl, type App, type Verdict } from '../data/apps';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { logoUrl, VERDICT_META, type App, type Verdict } from '../data/apps';
 import { castVote, votedSlugs } from '../lib/vote';
 
-const VERDICT_STYLE: Record<Verdict, string> = {
-  KILLED: 'bg-[#f44336] text-white',
-  WOUNDED: 'bg-[#ffc107] text-black',
-  SURVIVED: 'bg-primary text-on-primary',
-};
-
-type SortKey = 'votes' | 'price' | 'date' | 'name';
+type SortKey = 'votes' | 'price' | 'date' | 'name' | 'brutal';
+type View = 'rows' | 'cards';
 
 interface Props {
   apps: App[];
   categories: { name: string; icon: string; color: string }[];
+  /** hide the intro controls when embedded in a hub page */
+  compact?: boolean;
+  /** preset filters for hub pages */
+  lockCategory?: string;
+  lockCompany?: string;
 }
 
-const TYPE_WORDS = ['Jasper', 'Grammarly', 'Notion', 'Copilot', 'Perplexity'];
+const PAGE = 40;
+const TYPE_WORDS = ['Jasper', 'Grammarly', 'Notion', 'Tableau', 'Figma', 'Zapier'];
 
-export default function DeathList({ apps, categories }: Props) {
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<string | null>(null);
-  const [verdict, setVerdict] = useState<Verdict | 'ALL'>('ALL');
-  const [company, setCompany] = useState<string | null>(null);
-  const [sort, setSort] = useState<SortKey>('date');
-  const [placeholder, setPlaceholder] = useState('Type an app…  (⌘K)');
+const SORT_LABEL: Record<SortKey, string> = {
+  brutal: 'most brutal',
+  votes: 'most voted',
+  date: 'newest kill',
+  price: 'priciest',
+  name: 'A → Z',
+};
+
+/* ------------------------------------------------------------------ utils */
+
+function readParams() {
+  if (typeof window === 'undefined') return new URLSearchParams();
+  return new URLSearchParams(window.location.search);
+}
+
+function brutality(a: App) {
+  const w = a.verdict === 'KILLED' ? 3 : a.verdict === 'WOUNDED' ? 2 : 1;
+  return w * 1000 + a.price;
+}
+
+/* ================================================================== list */
+
+export default function DeathList({
+  apps,
+  categories,
+  compact = false,
+  lockCategory,
+  lockCompany,
+}: Props) {
+  const params = readParams();
+
+  const [query, setQuery] = useState(params.get('q') ?? '');
+  const [category, setCategory] = useState<string | null>(lockCategory ?? params.get('cat'));
+  const [verdict, setVerdict] = useState<Verdict | 'ALL'>(
+    (params.get('verdict') as Verdict) || 'ALL'
+  );
+  const [company, setCompany] = useState<string | null>(lockCompany ?? params.get('co'));
+  const [sort, setSort] = useState<SortKey>((params.get('sort') as SortKey) || 'brutal');
+  const [view, setView] = useState<View>((params.get('view') as View) || 'rows');
+  const [limit, setLimit] = useState(PAGE);
+  const [placeholder, setPlaceholder] = useState('Search 500+ tools…');
+  const [cursor, setCursor] = useState(-1);
+  const [showAllCats, setShowAllCats] = useState(false);
+  const [copied, setCopied] = useState(false);
+
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  // inline voting (no navigation)
+  // ---- voting -------------------------------------------------------
   const [voteCounts, setVoteCounts] = useState<Record<string, number>>({});
   const [voted, setVoted] = useState<Set<string>>(new Set());
   const [voting, setVoting] = useState<string | null>(null);
@@ -34,47 +74,100 @@ export default function DeathList({ apps, categories }: Props) {
   useEffect(() => {
     setVoteCounts(Object.fromEntries(apps.map((a) => [a.slug, a.votes])));
   }, [apps]);
-  useEffect(() => {
-    setVoted(new Set(votedSlugs()));
-  }, []);
+  useEffect(() => setVoted(new Set(votedSlugs())), []);
 
-  async function handleVote(e: React.MouseEvent, slug: string) {
+  const handleVote = useCallback(
+    async (e: React.MouseEvent | React.KeyboardEvent, slug: string) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (voted.has(slug) || voting) return;
+      setVoting(slug);
+      setVoteCounts((c) => ({ ...c, [slug]: (c[slug] ?? 0) + 1 }));
+      setVoted((s) => new Set(s).add(slug));
+      try {
+        const n = await castVote(slug);
+        if (n != null) setVoteCounts((c) => ({ ...c, [slug]: n }));
+      } catch {
+        setVoteCounts((c) => ({ ...c, [slug]: (c[slug] ?? 1) - 1 }));
+        setVoted((s) => {
+          const next = new Set(s);
+          next.delete(slug);
+          return next;
+        });
+      } finally {
+        setVoting(null);
+      }
+    },
+    [voted, voting]
+  );
+
+  // ---- compare tray --------------------------------------------------
+  const [picked, setPicked] = useState<string[]>([]);
+  const togglePick = useCallback((e: React.MouseEvent, slug: string) => {
     e.preventDefault();
     e.stopPropagation();
-    if (voted.has(slug) || voting) return;
-    setVoting(slug);
-    setVoteCounts((c) => ({ ...c, [slug]: (c[slug] ?? 0) + 1 }));
-    setVoted((s) => new Set(s).add(slug));
-    try {
-      const n = await castVote(slug);
-      if (n != null) setVoteCounts((c) => ({ ...c, [slug]: n }));
-    } catch {
-      setVoteCounts((c) => ({ ...c, [slug]: (c[slug] ?? 1) - 1 }));
-      setVoted((s) => {
-        const next = new Set(s);
-        next.delete(slug);
-        return next;
-      });
-    } finally {
-      setVoting(null);
-    }
-  }
+    setPicked((p) => (p.includes(slug) ? p.filter((s) => s !== slug) : [...p, slug].slice(-4)));
+  }, []);
 
-  // ⌘K / Ctrl+K to focus search
+  // ---- URL sync ------------------------------------------------------
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const p = new URLSearchParams();
+    if (query) p.set('q', query);
+    if (category && !lockCategory) p.set('cat', category);
+    if (verdict !== 'ALL') p.set('verdict', verdict);
+    if (company && !lockCompany) p.set('co', company);
+    if (sort !== 'brutal') p.set('sort', sort);
+    if (view !== 'rows') p.set('view', view);
+    const qs = p.toString();
+    const next = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState({}, '', next);
+  }, [query, category, verdict, company, sort, view, lockCategory, lockCompany]);
+
+  useEffect(() => setLimit(PAGE), [query, category, verdict, company, sort]);
+
+  // ---- keyboard ------------------------------------------------------
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      const typing =
+        document.activeElement instanceof HTMLInputElement ||
+        document.activeElement instanceof HTMLTextAreaElement ||
+        document.activeElement instanceof HTMLSelectElement;
+
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (!typing && e.key === '/')) {
         e.preventDefault();
         inputRef.current?.focus();
+        inputRef.current?.select();
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (document.activeElement === inputRef.current) inputRef.current?.blur();
+        setCursor(-1);
+        return;
+      }
+      if (typing) return;
+      if (e.key === 'j' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        setCursor((c) => Math.min(c + 1, limit - 1));
+      } else if (e.key === 'k' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setCursor((c) => Math.max(c - 1, 0));
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [limit]);
 
-  // typewriter placeholder (pauses when the user has typed something)
   useEffect(() => {
-    if (query) return;
+    if (cursor < 0 || !listRef.current) return;
+    const el = listRef.current.querySelectorAll('[data-row]')[cursor] as HTMLElement | undefined;
+    el?.focus();
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [cursor]);
+
+  // ---- typewriter placeholder ---------------------------------------
+  useEffect(() => {
+    if (query || compact) return;
     let wordIdx = 0;
     let charIdx = 0;
     let deleting = false;
@@ -82,40 +175,61 @@ export default function DeathList({ apps, categories }: Props) {
     const tick = () => {
       const word = TYPE_WORDS[wordIdx];
       charIdx += deleting ? -1 : 1;
-      setPlaceholder(`Type "${word.slice(0, charIdx)}"  (⌘K)`);
-      let delay = deleting ? 45 : 95;
+      setPlaceholder(`Search “${word.slice(0, charIdx)}”`);
+      let delay = deleting ? 40 : 90;
       if (!deleting && charIdx === word.length) {
-        delay = 1600;
+        delay = 1700;
         deleting = true;
       } else if (deleting && charIdx === 0) {
         deleting = false;
         wordIdx = (wordIdx + 1) % TYPE_WORDS.length;
-        delay = 400;
+        delay = 380;
       }
       timer = setTimeout(tick, delay);
     };
-    timer = setTimeout(tick, 700);
+    timer = setTimeout(tick, 800);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, compact]);
 
+  // ---- derived --------------------------------------------------------
   const companies = useMemo(
-    () => Array.from(new Set(apps.map((a) => a.company))),
+    () => Array.from(new Set(apps.map((a) => a.company))).sort(),
     [apps]
   );
 
-  const filtered = useMemo(() => {
+  const catCounts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const a of apps) m[a.category] = (m[a.category] ?? 0) + 1;
+    return m;
+  }, [apps]);
+
+  const preVerdict = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let out = apps.filter((a) => {
+    return apps.filter((a) => {
       if (category && a.category !== category) return false;
-      if (verdict !== 'ALL' && a.verdict !== verdict) return false;
       if (company && a.company !== company) return false;
       if (q) {
-        const hay = `${a.name} ${a.category} ${a.company} ${a.threat} ${a.tagline}`.toLowerCase();
+        const hay =
+          `${a.name} ${a.category} ${a.company} ${a.threat} ${a.tagline}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-    out = [...out].sort((a, b) => {
+  }, [apps, query, category, company]);
+
+  const verdictCounts = useMemo(
+    () => ({
+      ALL: preVerdict.length,
+      KILLED: preVerdict.filter((a) => a.verdict === 'KILLED').length,
+      WOUNDED: preVerdict.filter((a) => a.verdict === 'WOUNDED').length,
+      SURVIVED: preVerdict.filter((a) => a.verdict === 'SURVIVED').length,
+    }),
+    [preVerdict]
+  );
+
+  const filtered = useMemo(() => {
+    const out = preVerdict.filter((a) => verdict === 'ALL' || a.verdict === verdict);
+    return [...out].sort((a, b) => {
       switch (sort) {
         case 'price':
           return b.price - a.price;
@@ -124,270 +238,515 @@ export default function DeathList({ apps, categories }: Props) {
         case 'name':
           return a.name.localeCompare(b.name);
         case 'votes':
-        default:
           return b.votes - a.votes;
+        case 'brutal':
+        default:
+          return brutality(b) - brutality(a) || b.votes - a.votes;
       }
     });
-    return out;
-  }, [apps, query, category, verdict, company, sort]);
+  }, [preVerdict, verdict, sort]);
 
-  const filteredObsolete = useMemo(
-    () =>
-      filtered
-        .filter((a) => a.verdict !== 'SURVIVED')
-        .reduce((s, a) => s + a.price, 0),
+  const spend = useMemo(
+    () => filtered.filter((a) => a.verdict !== 'SURVIVED').reduce((s, a) => s + a.price, 0),
     [filtered]
   );
 
-  const verdictTabs: (Verdict | 'ALL')[] = ['ALL', 'KILLED', 'WOUNDED', 'SURVIVED'];
+  const visible = filtered.slice(0, limit);
+  const hasFilters =
+    !!query || (!!category && !lockCategory) || verdict !== 'ALL' || (!!company && !lockCompany);
+
+  function clearAll() {
+    setQuery('');
+    if (!lockCategory) setCategory(null);
+    setVerdict('ALL');
+    if (!lockCompany) setCompany(null);
+  }
+
+  function shareView() {
+    if (typeof window === 'undefined') return;
+    navigator.clipboard?.writeText(window.location.href);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  }
+
+  const shownCats = showAllCats ? categories : categories.slice(0, 14);
 
   return (
-    <div className="w-full flex flex-col gap-8">
-      {/* Terminal search */}
-      <div className="relative w-full max-w-2xl mx-auto">
-        <div className="absolute left-4 top-1/2 -translate-y-1/2 font-code-sm text-code-sm text-primary font-bold">
-          &gt;
-        </div>
+    <div className="flex w-full flex-col gap-6">
+      {/* ---------------------------------------------------------- search */}
+      <div className="relative mx-auto w-full max-w-2xl">
+        <span className="material-symbols-outlined pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[19px] text-faint">
+          search
+        </span>
         <input
           ref={inputRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="w-full bg-card border border-hair/70 rounded-lg py-3 pl-10 pr-10 font-code-sm text-code-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-all placeholder-on-surface-variant/40"
+          className="w-full rounded-xl border border-hair bg-card py-3.5 pl-12 pr-24 font-mono text-[15px]
+            text-on-surface shadow-card outline-none transition-all placeholder:text-faint
+            focus:border-primary/50 focus:shadow-glow"
           placeholder={placeholder}
-          type="text"
-          aria-label="Search apps"
+          type="search"
+          aria-label="Search tools"
         />
-        {query ? (
-          <button
-            onClick={() => setQuery('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant/50 hover:text-on-surface material-symbols-outlined text-[18px]"
-            aria-label="Clear search"
-          >
-            close
-          </button>
-        ) : (
-          <div className="absolute right-4 top-1/2 -translate-y-1/2 w-2 h-4 bg-primary cursor-blink" />
-        )}
-      </div>
-
-      {/* Category pills */}
-      <div className="flex flex-wrap items-center justify-center gap-2.5 max-w-3xl mx-auto">
-        <Pill active={category === null} onClick={() => setCategory(null)}>
-          All
-        </Pill>
-        {categories.map((c) => (
-          <Pill
-            key={c.name}
-            active={category === c.name}
-            onClick={() => setCategory(category === c.name ? null : c.name)}
-            icon={c.icon}
-          >
-            {c.name}
-          </Pill>
-        ))}
-      </div>
-
-      {/* Company chips */}
-      <div className="flex flex-wrap items-center justify-center gap-2 -mt-4">
-        <span className="font-code-sm text-[10px] uppercase tracking-widest text-on-surface-variant/50 mr-1">
-          killed by:
-        </span>
-        {companies.map((co) => (
-          <button
-            key={co}
-            onClick={() => setCompany(company === co ? null : co)}
-            className={`px-3 py-1 rounded-full font-code-sm text-[11px] transition-all border ${
-              company === co
-                ? 'bg-on-surface text-background border-on-surface'
-                : 'bg-transparent text-on-surface-variant border-hair/70 hover:border-on-surface/40'
-            }`}
-          >
-            {co}
-          </button>
-        ))}
-      </div>
-
-      {/* List header controls */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-1 pt-2">
-        <div>
-          <h2 className="font-headline-sm text-2xl font-bold">The Death List</h2>
-          <p className="font-code-sm text-xs text-on-surface-variant mt-1">
-            {filtered.length} result{filtered.length === 1 ? '' : 's'} ·{' '}
-            <span className="text-primary font-semibold">
-              ${filteredObsolete.toLocaleString()}/mo
-            </span>{' '}
-            rendered obsolete
-          </p>
+        <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+          {query ? (
+            <button
+              onClick={() => setQuery('')}
+              className="material-symbols-outlined text-[18px] text-faint hover:text-on-surface"
+              aria-label="Clear search"
+            >
+              close
+            </button>
+          ) : (
+            <kbd className="hidden rounded border border-hair px-1.5 py-0.5 font-mono text-[10px] text-faint sm:block">
+              /
+            </kbd>
+          )}
         </div>
-        <div className="font-code-sm text-xs text-on-surface-variant flex flex-wrap items-center gap-3">
-          <div className="flex bg-surface-container rounded p-0.5">
-            {verdictTabs.map((v) => (
+      </div>
+
+      {/* ------------------------------------------------------ verdict tabs */}
+      <div className="mx-auto flex w-full max-w-2xl gap-1.5 rounded-xl border border-hair bg-surface-container-low p-1.5">
+        {(['ALL', 'KILLED', 'WOUNDED', 'SURVIVED'] as const).map((v) => {
+          const on = verdict === v;
+          const color =
+            v === 'KILLED'
+              ? 'var(--c-killed)'
+              : v === 'WOUNDED'
+                ? 'var(--c-wounded)'
+                : v === 'SURVIVED'
+                  ? 'var(--c-survived)'
+                  : 'var(--c-on-surface)';
+          return (
+            <button
+              key={v}
+              onClick={() => setVerdict(v)}
+              aria-pressed={on}
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-1.5 py-2 font-mono
+                text-[10px] font-semibold uppercase tracking-wide transition-all sm:gap-1.5 sm:px-2 sm:text-[11px] ${
+                  on ? 'bg-card shadow-card' : 'text-faint hover:text-on-surface'
+                }`}
+              style={on ? { color: `rgb(${color})` } : undefined}
+            >
+              {v !== 'ALL' && (
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: `rgb(${color})` }}
+                />
+              )}
+              <span className="truncate">{v === 'ALL' ? 'All' : v}</span>
+              <span className="tnum hidden opacity-50 min-[420px]:inline">{verdictCounts[v]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ------------------------------------------------------- filter rows */}
+      {!compact && (
+        <div className="flex flex-col gap-3">
+          {!lockCompany && (
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <span className="label mr-1">killed by</span>
+              {companies.map((co) => (
+                <button
+                  key={co}
+                  onClick={() => setCompany(company === co ? null : co)}
+                  className={company === co ? 'chip chip-on' : 'chip'}
+                >
+                  {co}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!lockCategory && (
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <button
+                onClick={() => setCategory(null)}
+                className={category === null ? 'chip chip-on' : 'chip'}
+              >
+                All categories
+              </button>
+              {shownCats.map((c) => (
+                <button
+                  key={c.name}
+                  onClick={() => setCategory(category === c.name ? null : c.name)}
+                  className={category === c.name ? 'chip chip-on' : 'chip'}
+                >
+                  <span
+                    className="material-symbols-outlined text-[14px]"
+                    style={{ color: category === c.name ? 'inherit' : c.color }}
+                  >
+                    {c.icon}
+                  </span>
+                  {c.name}
+                  <span className="tnum opacity-40">{catCounts[c.name] ?? 0}</span>
+                </button>
+              ))}
+              {categories.length > 14 && (
+                <button onClick={() => setShowAllCats((s) => !s)} className="chip">
+                  {showAllCats ? 'show fewer' : `+${categories.length - 14} more`}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* -------------------------------------------------------- list header */}
+      <div className="flex flex-col gap-3 border-t border-hair pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-baseline gap-2.5">
+          <h2 className="font-display text-[26px] leading-none">The Death List</h2>
+          <span className="tnum font-mono text-xs text-faint">
+            {filtered.length.toLocaleString()} of {apps.length.toLocaleString()}
+          </span>
+          {spend > 0 && (
+            <span className="hidden font-mono text-xs text-faint sm:inline">
+              · <span className="text-primary">${spend.toLocaleString()}/mo</span> at risk
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {hasFilters && (
+            <button onClick={clearAll} className="chip">
+              <span className="material-symbols-outlined text-[14px]">filter_alt_off</span>
+              clear
+            </button>
+          )}
+          <button onClick={shareView} className="chip" title="Copy a link to this filtered view">
+            <span className="material-symbols-outlined text-[14px]">
+              {copied ? 'check' : 'link'}
+            </span>
+            {copied ? 'copied' : 'share view'}
+          </button>
+
+          <div className="flex rounded-lg border border-hair p-0.5">
+            {(['rows', 'cards'] as const).map((v) => (
               <button
                 key={v}
-                onClick={() => setVerdict(v)}
-                className={`px-3 py-1 rounded text-[10px] font-bold transition-colors ${
-                  verdict === v
-                    ? 'bg-on-surface text-background'
-                    : 'text-on-surface-variant hover:text-on-surface'
+                onClick={() => setView(v)}
+                aria-label={`${v} view`}
+                aria-pressed={view === v}
+                className={`grid h-7 w-8 place-items-center rounded transition-colors ${
+                  view === v ? 'bg-surface-container text-on-surface' : 'text-faint'
                 }`}
               >
-                {v}
+                <span className="material-symbols-outlined text-[16px]">
+                  {v === 'rows' ? 'view_list' : 'grid_view'}
+                </span>
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-1.5">
-            <span className="opacity-60">sort:</span>
+
+          <label className="flex items-center gap-1.5 rounded-lg border border-hair px-2.5 py-1.5">
+            <span className="material-symbols-outlined text-[14px] text-faint">swap_vert</span>
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value as SortKey)}
-              className="bg-transparent font-code-sm text-xs font-semibold text-on-surface focus:outline-none cursor-pointer"
+              className="cursor-pointer bg-transparent font-mono text-[11px] font-medium text-on-surface outline-none"
+              aria-label="Sort"
             >
-              <option value="votes">votes</option>
-              <option value="price">price</option>
-              <option value="date">newest</option>
-              <option value="name">name</option>
+              {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
+                <option key={k} value={k} className="bg-card text-on-surface">
+                  {SORT_LABEL[k]}
+                </option>
+              ))}
             </select>
           </label>
         </div>
       </div>
 
-      {/* Table header */}
-      <div className="hidden md:grid grid-cols-12 gap-4 py-2 px-4 font-code-sm text-[10px] text-on-surface-variant uppercase tracking-wider">
-        <div className="col-span-1">#</div>
-        <div className="col-span-4">App</div>
-        <div className="col-span-3">What replaced it</div>
-        <div className="col-span-1">Price</div>
-        <div className="col-span-3 flex justify-between">
-          <span>Verdict</span>
-          <span>Vote</span>
-        </div>
-      </div>
-
-      {/* Rows */}
-      <div className="flex flex-col gap-2 w-full -mt-4">
-        {filtered.map((a, i) => (
-          <a
-            key={a.slug}
-            href={`/app/${a.slug}`}
-            className="grid grid-cols-12 gap-3 md:gap-4 py-3 px-4 items-center text-sm bg-card border border-hair/70 hover:border-secondary hover:bg-secondary/[0.06] transition-colors no-underline text-on-surface"
-          >
-            <div className="hidden md:block col-span-1 font-code-sm text-xs text-on-surface-variant">
-              {String(i + 1).padStart(2, '0')}
-            </div>
-            <div className="col-span-8 md:col-span-4 flex items-center gap-3">
-              <div
-                className="relative w-7 h-7 rounded flex items-center justify-center shrink-0 text-[11px] font-bold overflow-hidden"
-                style={{ backgroundColor: a.logoBg }}
-              >
-                {a.initial}
-                {logoUrl(a.domain) && (
-                  <img
-                    src={logoUrl(a.domain)!}
-                    alt=""
-                    loading="lazy"
-                    className="absolute inset-0 w-full h-full object-contain p-1 bg-card"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                  />
-                )}
-              </div>
-              <div className="min-w-0">
-                <div className="font-semibold text-on-surface truncate">{a.name}</div>
-                <div className="font-code-sm text-[10px] text-on-surface-variant truncate flex items-center gap-1">
-                  <span
-                    className="material-symbols-outlined text-[12px]"
-                    style={{ color: a.categoryColor }}
-                  >
-                    {a.categoryIcon}
-                  </span>
-                  {a.category}
-                  <span className="md:hidden">· ${a.price}/mo</span>
-                </div>
-              </div>
-            </div>
-            <div className="hidden md:block col-span-3 font-code-sm text-xs text-on-surface-variant leading-snug">
-              <span className="text-on-surface font-semibold">{a.company}</span>
-              <span className="opacity-50"> — </span>
-              <span className="line-clamp-2">{a.threat}</span>
-            </div>
-            <div className="hidden md:block col-span-1 font-code-sm text-xs whitespace-nowrap">
-              {a.price === 0 ? 'free' : `$${a.price}`}
-            </div>
-            <div className="col-span-4 md:col-span-3 flex justify-end md:justify-between items-center gap-2">
-              <span
-                className={`inline-flex items-center justify-center px-2 py-0.5 font-code-sm text-[10px] font-bold whitespace-nowrap ${VERDICT_STYLE[a.verdict]}`}
-              >
-                {a.verdict}
-              </span>
-              <button
-                type="button"
-                onClick={(e) => handleVote(e, a.slug)}
-                disabled={voted.has(a.slug) || voting === a.slug}
-                aria-label={`Vote for ${a.name}`}
-                title={voted.has(a.slug) ? 'Voted' : 'Vote'}
-                className={`inline-flex items-center gap-1 px-2 py-1 border font-code-sm text-xs transition-colors ${
-                  voted.has(a.slug)
-                    ? 'border-primary text-primary bg-primary/[0.08]'
-                    : 'border-hair/70 text-on-surface-variant hover:border-primary hover:text-primary'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[15px]">
-                  {voted.has(a.slug) ? 'arrow_upward' : 'expand_less'}
-                </span>
-                {(voteCounts[a.slug] ?? a.votes).toLocaleString()}
-              </button>
-            </div>
-          </a>
-        ))}
+      {/* ------------------------------------------------------------- list */}
+      <div
+        ref={listRef}
+        className={
+          view === 'cards'
+            ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3'
+            : 'flex flex-col gap-1.5'
+        }
+      >
+        {visible.map((a, i) =>
+          view === 'cards' ? (
+            <Card
+              key={a.slug}
+              app={a}
+              index={i}
+              votes={voteCounts[a.slug] ?? a.votes}
+              voted={voted.has(a.slug)}
+              busy={voting === a.slug}
+              onVote={handleVote}
+              picked={picked.includes(a.slug)}
+              onPick={togglePick}
+            />
+          ) : (
+            <Row
+              key={a.slug}
+              app={a}
+              index={i}
+              votes={voteCounts[a.slug] ?? a.votes}
+              voted={voted.has(a.slug)}
+              busy={voting === a.slug}
+              onVote={handleVote}
+              picked={picked.includes(a.slug)}
+              onPick={togglePick}
+            />
+          )
+        )}
 
         {filtered.length === 0 && (
-          <div className="text-center py-16 font-code-sm text-sm text-on-surface-variant">
-            <div className="text-2xl mb-2">¯\_(ツ)_/¯</div>
-            No casualties match{' '}
-            <span className="text-on-surface font-semibold">"{query}"</span>.
-            <div className="mt-3">
-              <button
-                onClick={() => {
-                  setQuery('');
-                  setCategory(null);
-                  setVerdict('ALL');
-                  setCompany(null);
-                }}
-                className="text-primary hover:underline"
-              >
-                clear filters
+          <div className="col-span-full rounded-xl border border-dashed border-hair py-16 text-center">
+            <div className="font-display text-4xl text-faint">no casualties</div>
+            <p className="mt-2 font-mono text-[13px] text-on-surface-variant">
+              Nothing matches {query ? <span className="text-on-surface">“{query}”</span> : 'those filters'}.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              <button onClick={clearAll} className="btn-ghost !py-2 !text-[13px]">
+                Reset filters
               </button>
+              <a href="/submit" className="btn-primary !py-2 !text-[13px]">
+                Submit it as a casualty
+              </a>
             </div>
           </div>
         )}
       </div>
+
+      {limit < filtered.length && (
+        <button
+          onClick={() => setLimit((l) => l + PAGE)}
+          className="btn-ghost mx-auto !px-6"
+        >
+          Show {Math.min(PAGE, filtered.length - limit)} more
+          <span className="font-mono text-[11px] text-faint">
+            ({filtered.length - limit} left)
+          </span>
+        </button>
+      )}
+
+      {/* --------------------------------------------------- compare tray */}
+      {picked.length > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-3 rounded-full border border-hair bg-card/95 px-4 py-2.5 shadow-lift backdrop-blur-xl">
+          <span className="font-mono text-[11px] text-faint">
+            {picked.length} selected
+          </span>
+          <div className="hidden gap-1 sm:flex">
+            {picked.map((s) => (
+              <span key={s} className="rounded-full bg-surface-container px-2.5 py-1 font-mono text-[11px]">
+                {apps.find((a) => a.slug === s)?.name ?? s}
+              </span>
+            ))}
+          </div>
+          <a
+            href={`/compare?tools=${picked.join(',')}`}
+            className="btn-primary !px-3.5 !py-1.5 !text-[12px]"
+          >
+            Compare
+          </a>
+          <button
+            onClick={() => setPicked([])}
+            aria-label="Clear selection"
+            className="material-symbols-outlined text-[18px] text-faint hover:text-on-surface"
+          >
+            close
+          </button>
+        </div>
+      )}
+
+      {!compact && (
+        <p className="text-center font-mono text-[11px] text-faint">
+          <kbd className="rounded border border-hair px-1 py-0.5">/</kbd> search ·
+          <kbd className="ml-1.5 rounded border border-hair px-1 py-0.5">j</kbd>
+          <kbd className="ml-1 rounded border border-hair px-1 py-0.5">k</kbd> move ·
+          <kbd className="ml-1.5 rounded border border-hair px-1 py-0.5">enter</kbd> open
+        </p>
+      )}
     </div>
   );
 }
 
-function Pill({
-  children,
-  active,
-  onClick,
-  icon,
-}: {
-  children: React.ReactNode;
-  active?: boolean;
-  onClick?: () => void;
-  icon?: string;
-}) {
+/* ================================================================== rows */
+
+interface ItemProps {
+  app: App;
+  index: number;
+  votes: number;
+  voted: boolean;
+  busy: boolean;
+  onVote: (e: React.MouseEvent, slug: string) => void;
+  picked: boolean;
+  onPick: (e: React.MouseEvent, slug: string) => void;
+}
+
+function Logo({ app, size = 34 }: { app: App; size?: number }) {
+  const url = logoUrl(app.domain);
+  return (
+    <div
+      className="relative grid shrink-0 place-items-center overflow-hidden rounded-lg border border-hair text-[12px] font-semibold text-white/80"
+      style={{ width: size, height: size, backgroundColor: app.logoBg }}
+    >
+      {app.initial}
+      {url && (
+        <img
+          src={url}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 h-full w-full bg-card object-contain p-1.5"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none';
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function VerdictTag({ v, small }: { v: Verdict; small?: boolean }) {
+  const m = VERDICT_META[v];
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 font-mono font-semibold ${
+        small ? 'py-0.5 text-[9px]' : 'py-1 text-[10px]'
+      }`}
+      style={{
+        color: `rgb(${m.cssVar})`,
+        borderColor: `rgb(${m.cssVar} / 0.35)`,
+        backgroundColor: `rgb(${m.cssVar} / 0.1)`,
+      }}
+    >
+      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: `rgb(${m.cssVar})` }} />
+      {v}
+    </span>
+  );
+}
+
+function VoteBtn({ votes, voted, busy, onClick }: { votes: number; voted: boolean; busy: boolean; onClick: (e: React.MouseEvent) => void }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`px-4 py-1.5 font-ui-label-sm text-[11px] uppercase tracking-wider flex items-center gap-1.5 transition-colors border ${
-        active
-          ? 'bg-primary text-on-primary border-primary'
-          : 'bg-card text-on-surface-variant border-hair/70 hover:bg-secondary hover:text-on-secondary hover:border-secondary'
+      disabled={voted || busy}
+      title={voted ? 'Voted' : 'Vote'}
+      aria-label={voted ? 'Already voted' : 'Vote'}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[11px] transition-all ${
+        voted
+          ? 'border-primary/50 bg-primary/10 text-primary'
+          : 'border-hair text-faint hover:border-primary/50 hover:text-primary'
       }`}
     >
-      {icon && <span className="material-symbols-outlined text-[14px]">{icon}</span>}
-      {children}
+      <span className="material-symbols-outlined text-[14px]">
+        {voted ? 'arrow_upward' : 'expand_less'}
+      </span>
+      <span className="tnum">{votes.toLocaleString()}</span>
     </button>
+  );
+}
+
+function PickBtn({ picked, onClick }: { picked: boolean; onClick: (e: React.MouseEvent) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={picked ? 'Remove from comparison' : 'Add to comparison'}
+      aria-label={picked ? 'Remove from comparison' : 'Add to comparison'}
+      className={`grid h-6 w-6 shrink-0 place-items-center rounded border transition-colors ${
+        picked
+          ? 'border-primary bg-primary text-on-primary'
+          : 'border-hair text-faint opacity-0 hover:border-primary hover:text-primary group-hover:opacity-100 focus:opacity-100'
+      }`}
+    >
+      <span className="material-symbols-outlined text-[14px]">
+        {picked ? 'check' : 'add'}
+      </span>
+    </button>
+  );
+}
+
+function Row({ app, index, votes, voted, busy, onVote, picked, onPick }: ItemProps) {
+  return (
+    <a
+      data-row
+      href={`/app/${app.slug}`}
+      className="card-i group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 no-underline
+        outline-none focus:border-primary/60 sm:grid-cols-[2rem_auto_minmax(0,1fr)_auto] sm:gap-4 sm:px-4
+        md:grid-cols-[2rem_auto_minmax(0,1fr)_minmax(0,1fr)_auto]"
+    >
+      <span className="tnum hidden font-mono text-[11px] text-faint sm:block">
+        {String(index + 1).padStart(3, '0')}
+      </span>
+      <Logo app={app} />
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="truncate font-medium text-on-surface">{app.name}</span>
+          <span className="tnum hidden shrink-0 font-mono text-[11px] text-faint sm:inline">
+            {app.price === 0 ? 'free' : `$${app.price}/mo`}
+          </span>
+        </div>
+        <div className="mt-0.5 flex items-center gap-1.5 truncate font-mono text-[11px] text-faint">
+          <span className="material-symbols-outlined text-[12px]" style={{ color: app.categoryColor }}>
+            {app.categoryIcon}
+          </span>
+          <span className="truncate">{app.category}</span>
+          <span className="sm:hidden">· {app.price === 0 ? 'free' : `$${app.price}`}</span>
+        </div>
+      </div>
+      <div className="hidden min-w-0 md:block">
+        <div className="truncate font-mono text-[11px] text-faint">
+          <span className="text-on-surface-variant">{app.company}</span> · {app.date.slice(0, 7)}
+        </div>
+        <div className="clamp-2 mt-0.5 text-[12.5px] leading-snug text-on-surface-variant">
+          {app.threat}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <VerdictTag v={app.verdict} small />
+        <span className="hidden sm:contents">
+          <PickBtn picked={picked} onClick={(e) => onPick(e, app.slug)} />
+        </span>
+        <VoteBtn votes={votes} voted={voted} busy={busy} onClick={(e) => onVote(e, app.slug)} />
+      </div>
+    </a>
+  );
+}
+
+function Card({ app, votes, voted, busy, onVote, picked, onPick }: ItemProps) {
+  return (
+    <a
+      data-row
+      href={`/app/${app.slug}`}
+      className="card-i group flex flex-col gap-3 p-4 no-underline outline-none focus:border-primary/60"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Logo app={app} size={38} />
+          <div className="min-w-0">
+            <div className="truncate font-medium text-on-surface">{app.name}</div>
+            <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-faint">
+              <span
+                className="material-symbols-outlined text-[12px]"
+                style={{ color: app.categoryColor }}
+              >
+                {app.categoryIcon}
+              </span>
+              <span className="truncate">{app.category}</span>
+            </div>
+          </div>
+        </div>
+        <PickBtn picked={picked} onClick={(e) => onPick(e, app.slug)} />
+      </div>
+
+      <p className="clamp-3 text-[13px] leading-relaxed text-on-surface-variant">{app.tagline}</p>
+
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-hair pt-3">
+        <VerdictTag v={app.verdict} small />
+        <div className="flex items-center gap-2">
+          <span className="tnum font-mono text-[11px] text-faint">
+            {app.price === 0 ? 'free' : `$${app.price}/mo`}
+          </span>
+          <VoteBtn votes={votes} voted={voted} busy={busy} onClick={(e) => onVote(e, app.slug)} />
+        </div>
+      </div>
+    </a>
   );
 }

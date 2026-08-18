@@ -10,9 +10,9 @@ const monoReg = fs.readFileSync(path.join(fontDir, 'GeistMono-Regular.ttf'));
 const monoBold = fs.readFileSync(path.join(fontDir, 'GeistMono-Bold.ttf'));
 
 const VERDICT: Record<string, { bg: string; fg: string }> = {
-  KILLED: { bg: '#f44336', fg: '#ffffff' },
-  WOUNDED: { bg: '#ffc107', fg: '#111111' },
-  SURVIVED: { bg: '#00552e', fg: '#ffffff' },
+  KILLED: { bg: '#FF4438', fg: '#ffffff' },
+  WOUNDED: { bg: '#FFB63D', fg: '#111111' },
+  SURVIVED: { bg: '#35D6A4', fg: '#06231a' },
 };
 
 export interface OgOpts {
@@ -50,9 +50,9 @@ export async function ogPng({ title, verdict, sub }: OgOpts): Promise<Buffer> {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        background: '#0f120e',
+        background: '#08090B',
         padding: 64,
-        border: '10px solid #544fc0', // indigo brutalist frame
+        border: '8px solid #E9FF5A', // acid frame
         fontFamily: 'Geist Mono',
         color: '#ffffff',
       },
@@ -63,8 +63,8 @@ export async function ogPng({ title, verdict, sub }: OgOpts): Promise<Buffer> {
       { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
       h(
         'div',
-        { style: { display: 'flex', color: '#8ed6a4', fontSize: 28, fontWeight: 700, letterSpacing: 2 } },
-        'THEDEATHOFSAAS //'
+        { style: { display: 'flex', color: '#E9FF5A', fontSize: 26, fontWeight: 700, letterSpacing: 2 } },
+        'THE DEATH OF SAAS //'
       ),
       badge
     ),
@@ -87,13 +87,13 @@ export async function ogPng({ title, verdict, sub }: OgOpts): Promise<Buffer> {
         title
       ),
       h('div', {
-        style: { display: 'flex', width: 240, height: 12, marginTop: 30, background: '#00552e' },
+        style: { display: 'flex', width: 240, height: 12, marginTop: 30, background: '#E9FF5A' },
       })
     ),
     // footer
     h(
       'div',
-      { style: { display: 'flex', fontSize: 30, color: '#a8ada6', fontWeight: 400, letterSpacing: 1 } },
+      { style: { display: 'flex', fontSize: 30, color: '#98A1AE', fontWeight: 400, letterSpacing: 1 } },
       sub ?? ''
     )
   );

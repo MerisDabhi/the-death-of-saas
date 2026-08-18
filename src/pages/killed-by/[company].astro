@@ -1,0 +1,190 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PageHero from '../../components/PageHero.astro';
+import AppTile from '../../components/AppTile.astro';
+import DeathList from '../../components/DeathList.tsx';
+import {
+  COMPANY_META,
+  categoryStats,
+  timelineBuckets,
+  VERDICT_META,
+  type App,
+  type Company,
+} from '../../data/apps';
+import { getApps } from '../../lib/db';
+
+export async function getStaticPaths() {
+  const apps = await getApps();
+  const names = [...new Set(apps.map((a) => a.company))] as Company[];
+  return names
+    .filter((n) => COMPANY_META[n])
+    .map((name) => ({
+      params: { company: COMPANY_META[name].slug },
+      props: { name, apps: apps.filter((a) => a.company === name) },
+    }));
+}
+
+const { name, apps } = Astro.props as { name: Company; apps: App[] };
+const meta = COMPANY_META[name];
+
+const killed = apps.filter((a) => a.verdict === 'KILLED');
+const wounded = apps.filter((a) => a.verdict === 'WOUNDED');
+const survived = apps.filter((a) => a.verdict === 'SURVIVED');
+const spend = [...killed, ...wounded].reduce((s, a) => s + a.price, 0);
+
+const cats = categoryStats(apps).slice(0, 8);
+const buckets = timelineBuckets(apps).slice(0, 6);
+const biggest = [...killed].sort((a, b) => b.price - a.price).slice(0, 6);
+const all = Object.values(COMPANY_META);
+---
+
+<Layout
+  title={`Killed by ${name} — ${killed.length} SaaS casualties · The Death of SaaS`}
+  description={`Every tool in the archive whose economics changed because of a ${name} launch: ${killed.length} killed, ${wounded.length} wounded, ${survived.length} survived.`}
+  glow={false}
+>
+  <main class="w-full flex-1">
+    <PageHero
+      eyebrow="killed by"
+      title={`${name}'s casualty list`}
+      lede={meta.blurb}
+      accent={meta.color}
+    >
+      <div class="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-hair bg-hair sm:grid-cols-4">
+        {
+          [
+            ['tools affected', String(apps.length), 'var(--c-on-surface)'],
+            ['killed', String(killed.length), 'var(--c-killed)'],
+            ['wounded', String(wounded.length), 'var(--c-wounded)'],
+            ['$/mo displaced', `$${spend.toLocaleString()}`, 'var(--c-primary)'],
+          ].map(([k, val, tone]) => (
+            <div class="bg-card px-4 py-4">
+              <div class="tnum font-display text-[26px] leading-none" style={`color: rgb(${tone})`}>
+                {val}
+              </div>
+              <div class="label mt-1">{k}</div>
+            </div>
+          ))
+        }
+      </div>
+    </PageHero>
+
+    <div class="mx-auto max-w-content px-margin-mobile py-12 md:px-margin-desktop">
+      <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div class="min-w-0">
+          {
+            biggest.length > 0 && (
+              <>
+                <h2 class="label">biggest scalps</h2>
+                <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                  {biggest.map((a) => (
+                    <AppTile app={a} />
+                  ))}
+                </div>
+              </>
+            )
+          }
+
+          <div class="mt-12">
+            <h2 class="label">everything attributed to {name}</h2>
+            <div class="mt-4">
+              <DeathList apps={apps} categories={[]} compact lockCompany={name} client:load />
+            </div>
+          </div>
+        </div>
+
+        <aside class="flex flex-col gap-8">
+          <section>
+            <h2 class="label">verdict split</h2>
+            <div class="mt-3 rounded-xl border border-hair bg-card p-5">
+              <div class="flex h-2 overflow-hidden rounded-full bg-surface-container-high">
+                <div class="bg-killed" style={`width:${(killed.length / apps.length) * 100}%`}></div>
+                <div class="bg-wounded" style={`width:${(wounded.length / apps.length) * 100}%`}></div>
+                <div class="bg-survived" style={`width:${(survived.length / apps.length) * 100}%`}></div>
+              </div>
+              <dl class="mt-4 flex flex-col gap-2">
+                {
+                  (['KILLED', 'WOUNDED', 'SURVIVED'] as const).map((v) => {
+                    const n = v === 'KILLED' ? killed.length : v === 'WOUNDED' ? wounded.length : survived.length;
+                    return (
+                      <div class="flex items-center justify-between gap-2 font-mono text-[12px]">
+                        <dt class="flex items-center gap-2 text-on-surface-variant">
+                          <span
+                            class="h-2 w-2 rounded-full"
+                            style={`background: rgb(${VERDICT_META[v].cssVar})`}
+                          />
+                          {v.toLowerCase()}
+                        </dt>
+                        <dd class="tnum text-on-surface">
+                          {n} <span class="text-faint">({Math.round((n / apps.length) * 100)}%)</span>
+                        </dd>
+                      </div>
+                    );
+                  })
+                }
+              </dl>
+            </div>
+          </section>
+
+          <section>
+            <h2 class="label">categories hit hardest</h2>
+            <div class="mt-3 flex flex-col gap-1.5">
+              {
+                cats.map((c) => (
+                  <a
+                    href={`/category/${c.slug}`}
+                    class="card-i flex items-center justify-between gap-3 px-3.5 py-2.5 no-underline"
+                  >
+                    <span class="flex min-w-0 items-center gap-2 text-[13.5px] text-on-surface">
+                      <span class="material-symbols-outlined text-[14px]" style={`color:${c.color}`}>
+                        {c.icon}
+                      </span>
+                      <span class="truncate">{c.name}</span>
+                    </span>
+                    <span class="tnum shrink-0 font-mono text-[12px] text-faint">{c.total}</span>
+                  </a>
+                ))
+              }
+            </div>
+          </section>
+
+          {
+            buckets.length > 0 && (
+              <section>
+                <h2 class="label">recent quarters</h2>
+                <div class="mt-3 flex flex-col gap-1.5">
+                  {buckets.map((b) => (
+                    <a
+                      href={`/timeline#${b.key}`}
+                      class="card-i flex items-center justify-between gap-3 px-3.5 py-2.5 no-underline"
+                    >
+                      <span class="font-mono text-[12.5px] text-on-surface">
+                        {b.year} Q{b.quarter}
+                      </span>
+                      <span class="tnum font-mono text-[12px] text-faint">{b.apps.length} tools</span>
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )
+          }
+
+          <section>
+            <h2 class="label">other killers</h2>
+            <div class="mt-3 flex flex-wrap gap-1.5">
+              {
+                all
+                  .filter((c) => c.slug !== meta.slug)
+                  .map((c) => (
+                    <a href={`/killed-by/${c.slug}`} class="chip no-underline">
+                      {Object.keys(COMPANY_META).find((k) => COMPANY_META[k as Company].slug === c.slug)}
+                    </a>
+                  ))
+              }
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+</Layout>

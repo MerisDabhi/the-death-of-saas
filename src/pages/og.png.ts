@@ -5,8 +5,8 @@ import { ogPng } from '../lib/og-card';
 export const GET: APIRoute = async () => {
   const apps = await getApps();
   const png = await ogPng({
-    title: `Who's losing to AI feature creep?`,
-    sub: `${apps.length} tools tracked  ·  a running casualty list`,
+    title: `Which software did AI make optional?`,
+    sub: `${apps.length} tools judged  ·  killed / wounded / survived`,
   });
   return new Response(png, {
     headers: {

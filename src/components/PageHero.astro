@@ -1,0 +1,27 @@
+---
+interface Props {
+  eyebrow?: string;
+  title: string;
+  lede?: string;
+  accent?: string;
+}
+const { eyebrow, title, lede, accent } = Astro.props as Props;
+---
+
+<section class="relative w-full overflow-hidden border-b border-hair">
+  <div class="grid-bg pointer-events-none absolute inset-x-0 top-0 h-[340px]" aria-hidden="true"></div>
+  <div class="relative mx-auto max-w-content px-margin-mobile py-14 md:px-margin-desktop">
+    {eyebrow && <div class="label" style={accent ? `color:${accent}` : undefined}>{eyebrow}</div>}
+    <h1 class="mt-3 max-w-3xl text-balance font-display text-display-lg leading-none text-on-surface">
+      {title}
+    </h1>
+    {
+      lede && (
+        <p class="mt-4 max-w-2xl text-pretty text-[15.5px] leading-relaxed text-on-surface-variant">
+          {lede}
+        </p>
+      )
+    }
+    <slot />
+  </div>
+</section>

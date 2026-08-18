@@ -1,0 +1,164 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PageHero from '../../components/PageHero.astro';
+import AppTile from '../../components/AppTile.astro';
+import DeathList from '../../components/DeathList.tsx';
+import {
+  CATEGORIES,
+  slugify,
+  categoryMeta,
+  companyStats,
+  alternativeIndex,
+  type App,
+} from '../../data/apps';
+import { getApps } from '../../lib/db';
+
+export async function getStaticPaths() {
+  const apps = await getApps();
+  const names = [...new Set(apps.map((a) => a.category))];
+  return names.map((name) => ({
+    params: { slug: slugify(name) },
+    props: { name, apps: apps.filter((a) => a.category === name) },
+  }));
+}
+
+const { name, apps } = Astro.props as { name: string; apps: App[] };
+const meta = categoryMeta(name);
+
+const killed = apps.filter((a) => a.verdict === 'KILLED');
+const wounded = apps.filter((a) => a.verdict === 'WOUNDED');
+const survived = apps.filter((a) => a.verdict === 'SURVIVED');
+const spend = [...killed, ...wounded].reduce((s, a) => s + a.price, 0);
+const rate = Math.round((killed.length / Math.max(apps.length, 1)) * 100);
+
+const cos = companyStats(apps);
+const alts = alternativeIndex(apps).filter((a) => a.free).slice(0, 8);
+const featured = [...apps].sort((a, b) => b.votes - a.votes).slice(0, 6);
+
+const others = CATEGORIES.map((c) => c.name).filter((n) => n !== name);
+---
+
+<Layout
+  title={`${name} tools vs AI — ${killed.length} killed, ${survived.length} survived · The Death of SaaS`}
+  description={`How AI reshaped ${name} software: ${apps.length} tools reviewed, ${killed.length} rated killed, ${survived.length} still worth paying for, with free replacements for each.`}
+  glow={false}
+>
+  <main class="w-full flex-1">
+    <PageHero
+      eyebrow={`category · ${name}`}
+      title={`${name} software after AI`}
+      lede={`${apps.length} tools in this category. ${killed.length} are rated killed and ${survived.length} survived — together the non-survivors add up to $${spend.toLocaleString()} a month.`}
+      accent={meta.color}
+    >
+      <div class="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-hair bg-hair sm:grid-cols-4">
+        {
+          [
+            ['tools tracked', String(apps.length), 'var(--c-on-surface)'],
+            ['killed', String(killed.length), 'var(--c-killed)'],
+            ['survived', String(survived.length), 'var(--c-survived)'],
+            ['$/mo at risk', `$${spend.toLocaleString()}`, 'var(--c-primary)'],
+          ].map(([k, val, tone]) => (
+            <div class="bg-card px-4 py-4">
+              <div class="tnum font-display text-[26px] leading-none" style={`color: rgb(${tone})`}>
+                {val}
+              </div>
+              <div class="label mt-1">{k}</div>
+            </div>
+          ))
+        }
+      </div>
+    </PageHero>
+
+    <div class="mx-auto max-w-content px-margin-mobile py-12 md:px-margin-desktop">
+      <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div class="min-w-0">
+          <h2 class="label">most-voted in {name}</h2>
+          <div class="mt-3 grid gap-2 sm:grid-cols-2">
+            {featured.map((a) => <AppTile app={a} />)}
+          </div>
+
+          <div class="mt-12">
+            <h2 class="label">every {name} tool in the archive</h2>
+            <div class="mt-4">
+              <DeathList apps={apps} categories={[]} compact lockCategory={name} client:load />
+            </div>
+          </div>
+        </div>
+
+        <aside class="flex flex-col gap-8">
+          <section>
+            <h2 class="label">kill rate</h2>
+            <div class="mt-3 rounded-xl border border-hair bg-card p-5">
+              <div class="tnum font-display text-[44px] leading-none text-killed">{rate}%</div>
+              <p class="mt-2 text-[13px] leading-relaxed text-on-surface-variant">
+                of the {name} tools tracked here are rated killed outright.
+                Another {wounded.length} are wounded.
+              </p>
+              <div class="mt-4 flex h-2 overflow-hidden rounded-full bg-surface-container-high">
+                <div class="bg-killed" style={`width:${(killed.length / apps.length) * 100}%`}></div>
+                <div class="bg-wounded" style={`width:${(wounded.length / apps.length) * 100}%`}></div>
+                <div class="bg-survived" style={`width:${(survived.length / apps.length) * 100}%`}></div>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <h2 class="label">who did the damage</h2>
+            <div class="mt-3 flex flex-col gap-1.5">
+              {
+                cos.map((c) => (
+                  <a
+                    href={`/killed-by/${c.slug}`}
+                    class="card-i flex items-center justify-between gap-3 px-3.5 py-2.5 no-underline"
+                  >
+                    <span class="flex items-center gap-2 text-[13.5px] text-on-surface">
+                      <span class="h-2 w-2 rounded-full" style={`background:${c.color}`} />
+                      {c.name}
+                    </span>
+                    <span class="tnum font-mono text-[12px] text-faint">{c.total}</span>
+                  </a>
+                ))
+              }
+            </div>
+          </section>
+
+          {
+            alts.length > 0 && (
+              <section>
+                <h2 class="label">free replacements that keep coming up</h2>
+                <div class="mt-3 flex flex-col gap-1.5">
+                  {alts.map((a) => (
+                    <a
+                      href={a.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="card-i flex items-center justify-between gap-3 px-3.5 py-2.5 no-underline"
+                    >
+                      <span class="truncate text-[13.5px] text-on-surface">{a.name}</span>
+                      <span class="shrink-0 font-mono text-[11px] text-faint">
+                        replaces {a.replaces.length}
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )
+          }
+
+          <section>
+            <h2 class="label">other categories</h2>
+            <div class="mt-3 flex flex-wrap gap-1.5">
+              {
+                others.map((n) => (
+                  <a href={`/category/${slugify(n)}`} class="chip no-underline">
+                    {n}
+                  </a>
+                ))
+              }
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+</Layout>

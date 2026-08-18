@@ -1,11 +1,69 @@
 // ---------------------------------------------------------------------------
-// TheDeathOfSaaS — data model + seed dataset
-// Front-end only: this is placeholder/editorial data. Swap for a DB later.
+// The Death of SaaS — data model + seed dataset
+// The live site reads from Supabase (see src/lib/db.ts). This module is the
+// canonical type definition and the offline fallback dataset.
 // ---------------------------------------------------------------------------
 
 export type Verdict = 'KILLED' | 'WOUNDED' | 'SURVIVED';
 
-export type Company = 'OpenAI' | 'Anthropic' | 'xAI' | 'Google';
+export type Company =
+  | 'OpenAI'
+  | 'Anthropic'
+  | 'xAI'
+  | 'Google'
+  | 'Meta'
+  | 'Microsoft';
+
+export const COMPANIES: Company[] = [
+  'OpenAI',
+  'Anthropic',
+  'Google',
+  'xAI',
+  'Microsoft',
+  'Meta',
+];
+
+export const COMPANY_META: Record<
+  Company,
+  { slug: string; color: string; blurb: string }
+> = {
+  OpenAI: {
+    slug: 'openai',
+    color: '#10a37f',
+    blurb:
+      'The most prolific killer on this list. Every ChatGPT surface launch — custom GPTs, Code Interpreter, Vision, Canvas, Search, Agent mode — absorbed a category that used to be somebody\u2019s whole company.',
+  },
+  Anthropic: {
+    slug: 'anthropic',
+    color: '#d97757',
+    blurb:
+      'Claude came for the long-document, long-context and coding tools. Projects, Artifacts, MCP and Claude Code each turned a paid workflow into a default capability.',
+  },
+  Google: {
+    slug: 'google',
+    color: '#4285f4',
+    blurb:
+      'Google kills by bundling. Gemini inside Docs, Sheets, Slides, Gmail, Meet, Photos and Search removes the reason to install a third-party add-on that charged for exactly that.',
+  },
+  xAI: {
+    slug: 'xai',
+    color: '#8b8b8b',
+    blurb:
+      'Grok\u2019s pitch is real-time social context and cheap generation, which puts pressure on social listening, meme/media tooling and anything priced on API markup.',
+  },
+  Microsoft: {
+    slug: 'microsoft',
+    color: '#0078d4',
+    blurb:
+      'Copilot everywhere: Windows, Office, Teams, GitHub, Edge, Power Platform. Microsoft rarely builds the best version — it builds the one already inside your company\u2019s licence.',
+  },
+  Meta: {
+    slug: 'meta',
+    color: '#0866ff',
+    blurb:
+      'Meta\u2019s move is to make the capability free and open. Llama, Meta AI in the apps, and AI ad creative tools undercut anything whose margin depended on model access.',
+  },
+};
 
 export interface Alternative {
   name: string;
@@ -55,38 +113,88 @@ export function logoUrl(domain?: string | null): string | null {
 
 export const VERDICT_META: Record<
   Verdict,
-  { label: string; bg: string; text: string; dot: string }
+  {
+    label: string;
+    /** solid badge */
+    bg: string;
+    text: string;
+    /** tinted badge used in dense lists */
+    soft: string;
+    dot: string;
+    /** css var reference so inline styles can theme-flip */
+    cssVar: string;
+    blurb: string;
+  }
 > = {
-  KILLED: { label: 'KILLED', bg: 'bg-[#f44336]', text: 'text-white', dot: '#f44336' },
-  WOUNDED: { label: 'WOUNDED', bg: 'bg-[#ffc107]', text: 'text-black', dot: '#ffc107' },
-  SURVIVED: { label: 'SURVIVED', bg: 'bg-primary', text: 'text-on-primary', dot: '#1f6e43' },
+  KILLED: {
+    label: 'KILLED',
+    bg: 'bg-killed',
+    text: 'text-white',
+    soft: 'bg-killed/12 text-killed border border-killed/30',
+    dot: '#FF4438',
+    cssVar: 'var(--c-killed)',
+    blurb:
+      'A native AI feature replaced the core job this tool was paid for. Hard to justify the subscription today.',
+  },
+  WOUNDED: {
+    label: 'WOUNDED',
+    bg: 'bg-wounded',
+    text: 'text-black',
+    soft: 'bg-wounded/12 text-wounded border border-wounded/30',
+    dot: '#FFB63D',
+    cssVar: 'var(--c-wounded)',
+    blurb:
+      'The headline capability is now bundled elsewhere, but the product still holds real value in the margins.',
+  },
+  SURVIVED: {
+    label: 'SURVIVED',
+    bg: 'bg-survived',
+    text: 'text-black',
+    soft: 'bg-survived/12 text-survived border border-survived/30',
+    dot: '#35D6A4',
+    cssVar: 'var(--c-survived)',
+    blurb:
+      'The AI came for it and missed. The moat — workflow, data, taste, or trust — held.',
+  },
 };
 
 export const CATEGORIES = [
-  { name: 'Writing', icon: 'edit_document', color: '#2196f3' },
-  { name: 'AI Assistants', icon: 'robot_2', color: '#7b313a' },
-  { name: 'Dev Tools', icon: 'code', color: '#455a64' },
-  { name: 'Marketing', icon: 'campaign', color: '#e91e63' },
-  { name: 'CRM', icon: 'contacts', color: '#3f51b5' },
-  { name: 'Scheduling', icon: 'calendar_month', color: '#009688' },
-  { name: 'Design', icon: 'palette', color: '#9c27b0' },
-  { name: 'Video', icon: 'videocam', color: '#e91e63' },
-  { name: 'Voice & Audio', icon: 'graphic_eq', color: '#ff9800' },
-  { name: 'Data & BI', icon: 'monitoring', color: '#607d8b' },
-  { name: 'Support', icon: 'support_agent', color: '#00897b' },
-  { name: 'Search', icon: 'search', color: '#795548' },
-  { name: 'Productivity', icon: 'checklist', color: '#4caf50' },
-  { name: 'Legal', icon: 'gavel', color: '#5d4037' },
-  { name: 'Automation', icon: 'account_tree', color: '#ff7043' },
-  { name: 'Social Media', icon: 'share', color: '#3f51b5' },
-  { name: 'SEO', icon: 'trending_up', color: '#43a047' },
-  { name: 'Email', icon: 'mail', color: '#ec407a' },
-  { name: 'Finance', icon: 'payments', color: '#26a69a' },
-  { name: 'Forms', icon: 'ballot', color: '#8d6e63' },
-  { name: 'Education', icon: 'school', color: '#5c6bc0' },
-  { name: 'Stock Media', icon: 'photo_library', color: '#ab47bc' },
-  { name: 'Website Builders', icon: 'language', color: '#0288d1' },
-  { name: 'Project Mgmt', icon: 'view_kanban', color: '#546e7a' },
+  { name: 'Writing', icon: 'edit_document', color: '#5b8def' },
+  { name: 'AI Assistants', icon: 'robot_2', color: '#c084fc' },
+  { name: 'Dev Tools', icon: 'code', color: '#38bdf8' },
+  { name: 'Marketing', icon: 'campaign', color: '#f472b6' },
+  { name: 'CRM', icon: 'contacts', color: '#818cf8' },
+  { name: 'Scheduling', icon: 'calendar_month', color: '#2dd4bf' },
+  { name: 'Design', icon: 'palette', color: '#a78bfa' },
+  { name: 'Video', icon: 'videocam', color: '#fb7185' },
+  { name: 'Voice & Audio', icon: 'graphic_eq', color: '#fb923c' },
+  { name: 'Data & BI', icon: 'monitoring', color: '#94a3b8' },
+  { name: 'Support', icon: 'support_agent', color: '#34d399' },
+  { name: 'Search', icon: 'search', color: '#d6b06a' },
+  { name: 'Productivity', icon: 'checklist', color: '#4ade80' },
+  { name: 'Legal', icon: 'gavel', color: '#a3a3a3' },
+  { name: 'Automation', icon: 'account_tree', color: '#f97316' },
+  { name: 'Social Media', icon: 'share', color: '#60a5fa' },
+  { name: 'SEO', icon: 'trending_up', color: '#4ade80' },
+  { name: 'Email', icon: 'mail', color: '#f9a8d4' },
+  { name: 'Finance', icon: 'payments', color: '#2dd4bf' },
+  { name: 'Forms', icon: 'ballot', color: '#c4b5a0' },
+  { name: 'Education', icon: 'school', color: '#93c5fd' },
+  { name: 'Stock Media', icon: 'photo_library', color: '#e879f9' },
+  { name: 'Website Builders', icon: 'language', color: '#38bdf8' },
+  { name: 'Project Mgmt', icon: 'view_kanban', color: '#a1a1aa' },
+  { name: 'HR & Recruiting', icon: 'badge', color: '#fbbf24' },
+  { name: 'Analytics', icon: 'insights', color: '#7dd3fc' },
+  { name: 'Security', icon: 'shield', color: '#f87171' },
+  { name: 'Sales', icon: 'trending_up', color: '#facc15' },
+  { name: 'Translation', icon: 'translate', color: '#5eead4' },
+  { name: 'Health', icon: 'health_and_safety', color: '#86efac' },
+  { name: 'Real Estate', icon: 'home_work', color: '#d8b4fe' },
+  { name: 'E-commerce', icon: 'shopping_bag', color: '#fdba74' },
+  { name: 'Notes & Knowledge', icon: 'menu_book', color: '#bef264' },
+  { name: 'Music', icon: 'music_note', color: '#f0abfc' },
+  { name: 'Gaming', icon: 'sports_esports', color: '#a5b4fc' },
+  { name: 'Research', icon: 'science', color: '#67e8f9' },
 ] as const;
 
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.name, c])) as Record<
@@ -94,12 +202,25 @@ const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.name, c])) as Record<
   { name: string; icon: string; color: string }
 >;
 
+/** URL-safe slug for any label. */
+export function slugify(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function categoryMeta(name: string) {
+  return CAT[name] ?? { name, icon: 'apps', color: '#94a3b8' };
+}
+
 function make(
   partial: Omit<App, 'initial' | 'logoBg' | 'categoryIcon' | 'categoryColor'> & {
     logoBg: string;
   }
 ): App {
-  const cat = CAT[partial.category] ?? { icon: 'apps', color: '#607d8b' };
+  const cat = CAT[partial.category] ?? { icon: 'apps', color: '#94a3b8' };
   return {
     ...partial,
     initial: partial.name[0].toUpperCase(),
@@ -107,6 +228,8 @@ function make(
     categoryColor: cat.color,
   };
 }
+
+export { make };
 
 export const APPS: App[] = [
   make({
@@ -959,6 +1082,7 @@ export const APPS: App[] = [
   }),
 ];
 
+
 // --- derived helpers (operate on a fetched array) --------------------------
 
 export function totalMonthlyObsolete(apps: App[]): number {
@@ -971,4 +1095,122 @@ export function verdictCount(apps: App[], v: Verdict): number {
 
 export function getApp(apps: App[], slug: string): App | undefined {
   return apps.find((a) => a.slug === slug);
+}
+
+/** Categories actually present in the dataset, with counts + kill rate. */
+export function categoryStats(apps: App[]) {
+  const map = new Map<
+    string,
+    { name: string; slug: string; icon: string; color: string; total: number; killed: number; wounded: number; survived: number; spend: number }
+  >();
+  for (const a of apps) {
+    const meta = categoryMeta(a.category);
+    const key = a.category;
+    if (!map.has(key)) {
+      map.set(key, {
+        name: key,
+        slug: slugify(key),
+        icon: meta.icon,
+        color: meta.color,
+        total: 0,
+        killed: 0,
+        wounded: 0,
+        survived: 0,
+        spend: 0,
+      });
+    }
+    const row = map.get(key)!;
+    row.total += 1;
+    if (a.verdict === 'KILLED') row.killed += 1;
+    else if (a.verdict === 'WOUNDED') row.wounded += 1;
+    else row.survived += 1;
+    if (a.verdict !== 'SURVIVED') row.spend += a.price;
+  }
+  return [...map.values()].sort((a, b) => b.total - a.total);
+}
+
+/** Per-AI-company breakdown. */
+export function companyStats(apps: App[]) {
+  const map = new Map<
+    string,
+    { name: Company; slug: string; color: string; total: number; killed: number; wounded: number; survived: number; spend: number }
+  >();
+  for (const a of apps) {
+    const meta = COMPANY_META[a.company];
+    if (!meta) continue;
+    if (!map.has(a.company)) {
+      map.set(a.company, {
+        name: a.company,
+        slug: meta.slug,
+        color: meta.color,
+        total: 0,
+        killed: 0,
+        wounded: 0,
+        survived: 0,
+        spend: 0,
+      });
+    }
+    const row = map.get(a.company)!;
+    row.total += 1;
+    if (a.verdict === 'KILLED') row.killed += 1;
+    else if (a.verdict === 'WOUNDED') row.wounded += 1;
+    else row.survived += 1;
+    if (a.verdict !== 'SURVIVED') row.spend += a.price;
+  }
+  return [...map.values()].sort((a, b) => b.total - a.total);
+}
+
+/** Group by calendar quarter of the launch that did the damage. */
+export function timelineBuckets(apps: App[]) {
+  const map = new Map<string, App[]>();
+  for (const a of apps) {
+    const d = new Date(a.date);
+    if (Number.isNaN(d.getTime())) continue;
+    const key = `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(a);
+  }
+  return [...map.entries()]
+    .map(([key, list]) => ({
+      key,
+      year: Number(key.slice(0, 4)),
+      quarter: Number(key.slice(-1)),
+      apps: list.sort((a, b) => b.date.localeCompare(a.date)),
+      killed: list.filter((a) => a.verdict === 'KILLED').length,
+      spend: list.filter((a) => a.verdict !== 'SURVIVED').reduce((s, a) => s + a.price, 0),
+    }))
+    .sort((a, b) => (b.year - a.year) || (b.quarter - a.quarter));
+}
+
+/** Every distinct free/cheap replacement mentioned across the dataset. */
+export function alternativeIndex(apps: App[]) {
+  const map = new Map<string, { name: string; url: string; free: boolean; notes: string[]; replaces: { name: string; slug: string }[] }>();
+  for (const a of apps) {
+    for (const alt of a.alternatives ?? []) {
+      const key = alt.name.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { name: alt.name, url: alt.url, free: !!alt.free, notes: [], replaces: [] });
+      }
+      const row = map.get(key)!;
+      if (alt.free) row.free = true;
+      if (alt.note && !row.notes.includes(alt.note)) row.notes.push(alt.note);
+      row.replaces.push({ name: a.name, slug: a.slug });
+    }
+  }
+  return [...map.values()].sort((a, b) => b.replaces.length - a.replaces.length);
+}
+
+/** Rough "what this archive says you could stop paying for" number. */
+export function savings(apps: App[]) {
+  const killed = apps.filter((a) => a.verdict === 'KILLED');
+  const wounded = apps.filter((a) => a.verdict === 'WOUNDED');
+  const monthly = killed.reduce((s, a) => s + a.price, 0);
+  const woundedMonthly = wounded.reduce((s, a) => s + a.price, 0);
+  return {
+    killedCount: killed.length,
+    monthly,
+    yearly: monthly * 12,
+    woundedMonthly,
+    total: monthly + woundedMonthly,
+  };
 }

@@ -2,15 +2,16 @@
 const v = (name) => `rgb(var(${name}) / <alpha-value>)`;
 
 module.exports = {
-  darkMode: 'class',
+  // dark is the canonical theme; `.light` on <html> flips to paper mode
+  darkMode: ['class', '.dark'],
   content: ['./src/**/*.{astro,html,js,jsx,ts,tsx,md,mdx}'],
   theme: {
     extend: {
       colors: {
-        // --- theme-flippable semantic tokens (driven by CSS vars) ---
         background: v('--c-background'),
         surface: v('--c-surface'),
         card: v('--c-card'),
+        'card-hover': v('--c-card-hover'),
         'surface-container-lowest': v('--c-card'),
         'surface-container-low': v('--c-surface-container-low'),
         'surface-container': v('--c-surface-container'),
@@ -19,76 +20,103 @@ module.exports = {
         'surface-variant': v('--c-surface-variant'),
         'surface-dim': v('--c-surface-container-high'),
         'surface-bright': v('--c-card'),
+
         'on-surface': v('--c-on-surface'),
         'on-background': v('--c-on-surface'),
         'on-surface-variant': v('--c-on-surface-variant'),
+        faint: v('--c-on-surface-faint'),
+
         primary: v('--c-primary'),
         'primary-container': v('--c-primary'),
         'surface-tint': v('--c-primary'),
         'on-primary': v('--c-on-primary'),
+
+        secondary: v('--c-accent'),
+        accent: v('--c-accent'),
+        'secondary-container': v('--c-accent'),
+        'on-secondary': '#ffffff',
+
         outline: v('--c-outline'),
         'outline-variant': v('--c-outline'),
         hair: v('--c-hair'),
+        'hair-strong': v('--c-hair-strong'),
 
-        // --- fixed accent colors (identical in both themes) ---
-        secondary: '#544fc0', // deep indigo — "the ink"
-        'secondary-container': '#8f8bff',
-        'on-secondary': '#ffffff',
-        'on-secondary-container': '#231791',
-        error: '#ba1a1a',
-        tertiary: '#97000c', // alert red
-        'tertiary-container': '#c20c17',
-        'on-tertiary': '#ffffff',
-        'on-tertiary-container': '#ffd1cc',
-        neutral: '#1c1b1b',
-        // functional / status colors from the palette
-        'success-green': '#4caf50',
-        'warning-amber': '#ffc107',
-        'danger-red': '#f44336',
-        'info-blue': '#2196f3',
-        'accent-pink': '#e91e63',
-        'terminal-bg': '#e8f5e9',
-        'verdict-killed': '#f44336',
-        'verdict-wounded': '#ffc107',
-        'verdict-survived': '#00552e',
+        killed: v('--c-killed'),
+        wounded: v('--c-wounded'),
+        survived: v('--c-survived'),
+        // legacy aliases kept so older markup keeps compiling
+        'verdict-killed': v('--c-killed'),
+        'verdict-wounded': v('--c-wounded'),
+        'verdict-survived': v('--c-survived'),
+        error: v('--c-killed'),
+        tertiary: v('--c-killed'),
+        'success-green': v('--c-survived'),
+        'warning-amber': v('--c-wounded'),
+        'danger-red': v('--c-killed'),
+        'info-blue': v('--c-accent'),
       },
-      // Neo-Brutalist "Indigo Archive": strictly sharp corners (0px everywhere)
+
       borderRadius: {
         none: '0',
-        sm: '0',
-        DEFAULT: '0',
-        md: '0',
-        lg: '0',
-        xl: '0',
-        '2xl': '0',
-        '3xl': '0',
-        full: '0',
+        sm: '4px',
+        DEFAULT: '6px',
+        md: '8px',
+        lg: '10px',
+        xl: '14px',
+        '2xl': '18px',
+        '3xl': '24px',
+        full: '9999px',
       },
+
       spacing: {
         gutter: '16px',
-        'margin-mobile': '16px',
+        'margin-mobile': '18px',
         unit: '4px',
         'margin-desktop': '40px',
-        'container-max': '1200px',
+        'container-max': '1280px',
       },
-      // Geist Sans for headings, Geist Mono for body / labels / UI
+
+      maxWidth: {
+        content: '1280px',
+        prose: '68ch',
+      },
+
       fontFamily: {
-        'headline-md': ['Geist', 'Inter', '-apple-system', 'system-ui', 'sans-serif'],
-        'headline-sm': ['Geist', 'Inter', '-apple-system', 'system-ui', 'sans-serif'],
-        'headline-lg': ['Geist', 'Inter', '-apple-system', 'system-ui', 'sans-serif'],
-        'ui-label-sm': ['Geist Mono', 'ui-monospace', 'Space Mono', 'Fira Code', 'monospace'],
-        'ui-label-lg': ['Geist Mono', 'ui-monospace', 'Space Mono', 'Fira Code', 'monospace'],
-        'code-sm': ['Geist Mono', 'ui-monospace', 'Space Mono', 'Fira Code', 'monospace'],
-        'body-md': ['Geist Mono', 'ui-monospace', 'Space Mono', 'Fira Code', 'monospace'],
+        // Space Grotesk carries every headline; JetBrains Mono carries everything else.
+        display: ['"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif'],
+        sans: ['"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        // legacy aliases → mapped onto the new stacks
+        'headline-lg': ['"Space Grotesk"', 'Inter', 'sans-serif'],
+        'headline-md': ['"Space Grotesk"', 'Inter', 'sans-serif'],
+        'headline-sm': ['"Space Grotesk"', 'Inter', 'sans-serif'],
+        'ui-label-sm': ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        'ui-label-lg': ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        'code-sm': ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        'body-md': ['Inter', 'system-ui', 'sans-serif'],
       },
+
       fontSize: {
-        'headline-md': ['32px', { lineHeight: '1.2', fontWeight: '700' }],
-        'ui-label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
-        'code-sm': ['13px', { lineHeight: '1.5', fontWeight: '400' }],
-        'headline-sm': ['24px', { lineHeight: '1.2', fontWeight: '600' }],
-        'ui-label-lg': ['16px', { lineHeight: '20px', fontWeight: '600' }],
-        'body-md': ['14px', { lineHeight: '1.6', fontWeight: '400' }],
-        'headline-lg': ['56px', { lineHeight: '1.1', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-xl': ['clamp(2.25rem, 5.2vw, 3.6rem)', { lineHeight: '1.04', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-lg': ['clamp(1.9rem, 4vw, 2.75rem)', { lineHeight: '1.06', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-md': ['clamp(1.75rem, 3.5vw, 2.5rem)', { lineHeight: '1.08', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'headline-lg': ['clamp(1.9rem, 4.5vw, 2.75rem)', { lineHeight: '1.06', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['clamp(1.6rem, 3vw, 2.25rem)', { lineHeight: '1.1', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-sm': ['1.25rem', { lineHeight: '1.25', fontWeight: '600' }],
+        'ui-label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.06em', fontWeight: '500' }],
+        'ui-label-lg': ['15px', { lineHeight: '20px', fontWeight: '600' }],
+        'code-sm': ['13px', { lineHeight: '1.6', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '1.7', fontWeight: '400' }],
+      },
+
+      boxShadow: {
+        card: '0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 10px 30px -18px rgb(0 0 0 / 0.7)',
+        lift: '0 1px 0 0 rgb(255 255 255 / 0.05) inset, 0 18px 40px -20px rgb(0 0 0 / 0.8)',
+        glow: '0 0 0 1px rgb(var(--c-primary) / 0.35), 0 0 28px -6px rgb(var(--c-primary) / 0.35)',
+      },
+
+      transitionTimingFunction: {
+        out: 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
     },
   },

@@ -2,7 +2,13 @@
 import Layout from '../../layouts/Layout.astro';
 import SponsorRail from '../../components/SponsorRail.astro';
 import VoteButton from '../../components/VoteButton.tsx';
-import { VERDICT_META, logoUrl, type App } from '../../data/apps';
+import {
+  VERDICT_META,
+  COMPANY_META,
+  logoUrl,
+  slugify,
+  type App,
+} from '../../data/apps';
 import { getApps } from '../../lib/db';
 
 export async function getStaticPaths() {
@@ -12,46 +18,65 @@ export async function getStaticPaths() {
 
 const { app, apps } = Astro.props as { app: App; apps: App[] };
 const v = VERDICT_META[app.verdict];
+const co = COMPANY_META[app.company];
 const logo = logoUrl(app.domain);
-
-const verdictBlurb: Record<string, string> = {
-  KILLED: 'A native AI feature replaced the core job this tool was paid for. Hard to justify the subscription today.',
-  WOUNDED: 'The headline capability is now bundled elsewhere, but the product still holds real value in the margins.',
-  SURVIVED: 'The AI came for it and missed. The moat — workflow, data, taste, or trust — held.',
-};
 
 const dateFmt = new Date(app.date).toLocaleDateString('en-US', {
   year: 'numeric',
-  month: 'short',
+  month: 'long',
   day: 'numeric',
 });
 
-// related: same category, different app
-const related = apps.filter((a) => a.category === app.category && a.slug !== app.slug).slice(0, 4);
+const yearly = app.price * 12;
+const freeAlts = app.alternatives.filter((a) => a.free);
+
+const sameCategory = apps.filter((a) => a.category === app.category && a.slug !== app.slug);
+const related = sameCategory.slice(0, 6);
+const catKilled = sameCategory.filter((a) => a.verdict === 'KILLED').length;
+
+// tools whose verdict was handed down by the same company, for context
+const sameCompany = apps
+  .filter((a) => a.company === app.company && a.slug !== app.slug)
+  .slice(0, 5);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: app.name,
+  applicationCategory: app.category,
+  description: app.tagline,
+  offers: { '@type': 'Offer', price: app.price, priceCurrency: 'USD' },
+  ...(app.domain ? { url: `https://${app.domain}` } : {}),
+};
 ---
 
 <Layout
-  title={`${app.name} — ${app.verdict} · TheDeathOfSaaS`}
+  title={`${app.name} — ${app.verdict} · The Death of SaaS`}
   description={app.tagline}
   image={`/og/${app.slug}.png`}
+  jsonLd={jsonLd}
+  glow={false}
 >
-  <main class="flex-1 w-full flex justify-center gap-6 px-margin-mobile md:px-8 pt-8 pb-20">
+  <main class="mx-auto flex w-full max-w-[1600px] flex-1 justify-center gap-8 px-margin-mobile pb-24 pt-8 md:px-margin-desktop">
     <SponsorRail side="left" />
 
-    <article class="flex-1 min-w-0 max-w-3xl">
+    <article class="min-w-0 max-w-3xl flex-1">
       <!-- breadcrumb -->
-      <a
-        href="/"
-        class="font-code-sm text-xs text-on-surface-variant hover:text-on-surface no-underline inline-flex items-center gap-1"
-      >
-        <span class="material-symbols-outlined text-[14px]">arrow_back</span> the death list
-      </a>
+      <nav class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-faint" aria-label="Breadcrumb">
+        <a href="/" class="no-underline hover:text-on-surface">the list</a>
+        <span>/</span>
+        <a href={`/category/${slugify(app.category)}`} class="no-underline hover:text-on-surface">
+          {app.category}
+        </a>
+        <span>/</span>
+        <span class="text-on-surface-variant">{app.name}</span>
+      </nav>
 
       <!-- header -->
-      <div class="mt-5 flex items-start justify-between gap-4 flex-wrap">
+      <header class="mt-6 flex flex-wrap items-start justify-between gap-5">
         <div class="flex items-center gap-4">
           <div
-            class="relative w-14 h-14 rounded-lg flex items-center justify-center shrink-0 text-xl font-bold overflow-hidden"
+            class="relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-hair text-2xl font-semibold text-white/80"
             style={`background-color:${app.logoBg}`}
           >
             {app.initial}
@@ -60,145 +85,220 @@ const related = apps.filter((a) => a.category === app.category && a.slug !== app
                 <img
                   src={logo}
                   alt={`${app.name} logo`}
-                  loading="lazy"
-                  class="absolute inset-0 w-full h-full object-contain p-2 bg-card"
+                  loading="eager"
+                  class="absolute inset-0 h-full w-full bg-card object-contain p-3"
                   onerror="this.remove()"
                 />
               )
             }
           </div>
           <div>
-            <h1 class="font-headline-md text-3xl md:text-4xl font-bold leading-none">
-              {app.name}
-            </h1>
-            <div
-              class="mt-2 font-code-sm text-xs text-on-surface-variant flex items-center gap-1.5"
-            >
-              <span class="material-symbols-outlined text-[14px]" style={`color:${app.categoryColor}`}>
-                {app.categoryIcon}
-              </span>
-              {app.category} · {app.price === 0 ? 'free tier' : `$${app.price}/mo`}
+            <h1 class="font-display text-display-md leading-none text-on-surface">{app.name}</h1>
+            <div class="mt-2 flex flex-wrap items-center gap-2 font-mono text-[12px] text-faint">
+              <a
+                href={`/category/${slugify(app.category)}`}
+                class="inline-flex items-center gap-1.5 no-underline hover:text-on-surface"
+              >
+                <span class="material-symbols-outlined text-[14px]" style={`color:${app.categoryColor}`}>
+                  {app.categoryIcon}
+                </span>
+                {app.category}
+              </a>
+              <span>·</span>
+              <span class="tnum">{app.price === 0 ? 'free tier' : `$${app.price}/mo`}</span>
             </div>
           </div>
         </div>
+
         <span
-          class={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-code-sm text-xs font-bold ${v.bg} ${v.text}`}
+          class="inline-flex items-center gap-2 rounded-full border px-4 py-2 font-mono text-[12px] font-semibold"
+          style={`color: rgb(${v.cssVar}); border-color: rgb(${v.cssVar} / 0.35); background: rgb(${v.cssVar} / 0.1)`}
         >
-          <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80"></span>
+          <span class="h-2 w-2 rounded-full" style={`background: rgb(${v.cssVar})`}></span>
           {app.verdict}
         </span>
-      </div>
+      </header>
 
-      <p class="mt-6 font-body-md text-base text-on-surface leading-relaxed">{app.tagline}</p>
+      <p class="mt-7 text-pretty font-display text-[24px] leading-snug text-on-surface">
+        {app.tagline}
+      </p>
 
       <!-- verdict callout -->
       <div
-        class="mt-6 rounded-lg border p-4 flex gap-3 items-start"
-        style={`border-color:${v.dot}33; background:${v.dot}0d`}
+        class="mt-7 rounded-xl border p-5"
+        style={`border-color: rgb(${v.cssVar} / 0.28); background: rgb(${v.cssVar} / 0.06)`}
       >
-        <span class="material-symbols-outlined text-[20px]" style={`color:${v.dot}`}>gavel</span>
-        <div>
-          <div class="font-code-sm text-[10px] uppercase tracking-widest" style={`color:${v.dot}`}>
-            Verdict: {app.verdict}
-          </div>
-          <p class="mt-1 font-code-sm text-code-sm text-on-surface-variant">
-            {verdictBlurb[app.verdict]}
-          </p>
-        </div>
+        <div class="label" style={`color: rgb(${v.cssVar})`}>the verdict</div>
+        <p class="mt-2 text-[14.5px] leading-relaxed text-on-surface-variant">{v.blurb}</p>
       </div>
 
       <!-- fact grid -->
-      <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <dl class="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-hair bg-hair sm:grid-cols-4">
         {
           [
-            ['Threatened by', app.company],
-            ['Since', dateFmt],
-            ['Price', app.price === 0 ? 'free' : `$${app.price}/mo`],
-            ['Category', app.category],
-          ].map(([k, val]) => (
-            <div class="bg-card border border-hair/70 rounded-lg p-3">
-              <div class="font-code-sm text-[9px] uppercase tracking-widest text-on-surface-variant/60">
-                {k}
-              </div>
-              <div class="mt-1 font-code-sm text-sm font-semibold truncate">{val}</div>
+            ['Threatened by', app.company, `/killed-by/${co?.slug ?? slugify(app.company)}`],
+            ['Since', dateFmt, null],
+            ['List price', app.price === 0 ? 'free' : `$${app.price}/mo`, null],
+            ['Per year', app.price === 0 ? '—' : `$${yearly.toLocaleString()}`, null],
+          ].map(([k, val, href]) => (
+            <div class="bg-card px-4 py-3.5">
+              <dt class="label">{k}</dt>
+              <dd class="mt-1 truncate text-[14px] font-medium text-on-surface">
+                {href ? (
+                  <a href={href} class="no-underline hover:text-primary">
+                    {val}
+                  </a>
+                ) : (
+                  val
+                )}
+              </dd>
             </div>
           ))
         }
-      </div>
+      </dl>
 
-      <!-- the threat -->
-      <section class="mt-9">
-        <h2 class="font-headline-sm text-lg font-bold flex items-center gap-2">
-          <span class="material-symbols-outlined text-[18px] text-primary">bolt</span>
-          What replaced it
-        </h2>
-        <div class="mt-2 bg-surface-container p-4 font-code-sm text-code-sm text-on-surface">
-          <span class="text-primary font-bold">{app.company}</span> — {app.threat}
+      <!-- what replaced it -->
+      <section class="mt-11">
+        <h2 class="font-display text-[26px] leading-none text-on-surface">What replaced it</h2>
+        <div class="mt-4 flex items-start gap-4 rounded-xl border border-hair bg-card p-5">
+          <span
+            class="material-symbols-outlined mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[18px]"
+            style={`color:${co?.color ?? '#98A1AE'}; background:${co?.color ?? '#98A1AE'}1a`}
+            >bolt</span
+          >
+          <div>
+            <div class="text-[15px] font-medium text-on-surface">
+              <a
+                href={`/killed-by/${co?.slug ?? slugify(app.company)}`}
+                class="no-underline hover:text-primary">{app.company}</a
+              >
+              <span class="text-faint"> — {dateFmt}</span>
+            </div>
+            <p class="mt-1.5 text-[14.5px] leading-relaxed text-on-surface-variant">{app.threat}</p>
+            {
+              app.sourceUrl && (
+                <a
+                  href={app.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="mt-3 inline-flex items-center gap-1.5 font-mono text-[11px] text-primary no-underline hover:underline"
+                >
+                  <span class="material-symbols-outlined text-[14px]">receipt_long</span>
+                  read the announcement
+                  <span class="material-symbols-outlined text-[13px]">open_in_new</span>
+                </a>
+              )
+            }
+          </div>
         </div>
-        {
-          app.sourceUrl && (
-            <a
-              href={app.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="mt-2 inline-flex items-center gap-1.5 font-code-sm text-xs text-secondary hover:underline no-underline"
-            >
-              <span class="material-symbols-outlined text-[14px]">receipt_long</span>
-              receipts — read the reporting
-              <span class="material-symbols-outlined text-[13px]">open_in_new</span>
-            </a>
-          )
-        }
       </section>
 
       <!-- backstory -->
-      <section class="mt-9">
-        <h2 class="font-headline-sm text-lg font-bold flex items-center gap-2">
-          <span class="material-symbols-outlined text-[18px] text-primary">history_edu</span>
-          The backstory
-        </h2>
-        <p class="mt-2 font-body-md text-[15px] leading-relaxed text-on-surface-variant">
-          {app.backstory}
-        </p>
+      <section class="mt-11">
+        <h2 class="font-display text-[26px] leading-none text-on-surface">The backstory</h2>
+        <div class="prose-editorial mt-4 max-w-prose">
+          <p>{app.backstory}</p>
+        </div>
       </section>
 
-      <!-- vote + share -->
-      <section class="mt-10 flex flex-wrap items-center gap-4 border-t border-hair/70 pt-6">
-        <VoteButton slug={app.slug} initial={app.votes} client:visible />
-        <span class="font-code-sm text-xs text-on-surface-variant"
-          >Agree with the verdict? Cast a vote.</span
-        >
+      <!-- escape hatches -->
+      <section class="mt-11">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="font-display text-[26px] leading-none text-on-surface">Escape hatches</h2>
+          {
+            app.verdict !== 'SURVIVED' && app.price > 0 && (
+              <span class="font-mono text-[11px] text-faint">
+                switching could free up{' '}
+                <span class="tnum text-primary">${yearly.toLocaleString()}/yr</span>
+              </span>
+            )
+          }
+        </div>
+        <div class="mt-4 grid gap-2 sm:grid-cols-2">
+          {
+            app.alternatives.map((alt) => (
+              <a
+                href={alt.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="card-i group flex flex-col gap-1.5 p-4 no-underline"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium text-on-surface">{alt.name}</span>
+                  {alt.free && (
+                    <span class="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-primary">
+                      free
+                    </span>
+                  )}
+                </div>
+                <p class="text-[13px] leading-relaxed text-on-surface-variant">{alt.note}</p>
+                <span class="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-faint">
+                  {new URL(alt.url).hostname.replace('www.', '')}
+                  <span class="material-symbols-outlined text-[12px]">open_in_new</span>
+                </span>
+              </a>
+            ))
+          }
+        </div>
         {
-          app.domain && (
-            <a
-              href={`https://${app.domain}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="ml-auto inline-flex items-center gap-1.5 font-code-sm text-xs text-on-surface-variant hover:text-primary no-underline"
-            >
-              visit {app.domain}
-              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
-            </a>
+          freeAlts.length > 0 && (
+            <p class="mt-3 font-mono text-[11px] text-faint">
+              {freeAlts.length} of {app.alternatives.length} replacements have a usable free tier.
+            </p>
           )
         }
+      </section>
+
+      <!-- vote + links -->
+      <section class="mt-11 flex flex-wrap items-center gap-4 border-t border-hair pt-7">
+        <VoteButton slug={app.slug} initial={app.votes} client:visible />
+        <span class="font-mono text-[11px] text-faint">Agree with the verdict? Cast a vote.</span>
+        <div class="ml-auto flex items-center gap-3">
+          <a
+            href={`/compare?tools=${app.slug}`}
+            class="font-mono text-[11px] text-faint no-underline hover:text-on-surface"
+            >compare →</a
+          >
+          {
+            app.domain && (
+              <a
+                href={`https://${app.domain}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 font-mono text-[11px] text-faint no-underline hover:text-on-surface"
+              >
+                {app.domain}
+                <span class="material-symbols-outlined text-[13px]">open_in_new</span>
+              </a>
+            )
+          }
+        </div>
       </section>
 
       <!-- related -->
       {
         related.length > 0 && (
-          <section class="mt-12">
-            <h2 class="font-code-sm text-[10px] uppercase tracking-widest text-on-surface-variant/60">
-              More {app.category} casualties
-            </h2>
-            <div class="mt-3 grid sm:grid-cols-2 gap-2">
+          <section class="mt-14">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 class="label">
+                more {app.category} · {catKilled} killed
+              </h2>
+              <a
+                href={`/category/${slugify(app.category)}`}
+                class="font-mono text-[11px] text-faint no-underline hover:text-on-surface"
+              >
+                view all {sameCategory.length + 1} →
+              </a>
+            </div>
+            <div class="mt-3 grid gap-2 sm:grid-cols-2">
               {related.map((r) => (
                 <a
                   href={`/app/${r.slug}`}
-                  class="flex items-center justify-between gap-3 bg-card border border-hair/70 hover:border-primary/40 rounded-lg p-3 no-underline transition-all"
+                  class="card-i flex items-center justify-between gap-3 p-3 no-underline"
                 >
-                  <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="flex min-w-0 items-center gap-2.5">
                     <div
-                      class="relative w-6 h-6 flex items-center justify-center shrink-0 text-[10px] font-bold overflow-hidden"
+                      class="relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-md border border-hair text-[10px] font-semibold text-white/80"
                       style={`background-color:${r.logoBg}`}
                     >
                       {r.initial}
@@ -207,20 +307,39 @@ const related = apps.filter((a) => a.category === app.category && a.slug !== app
                           src={logoUrl(r.domain)}
                           alt=""
                           loading="lazy"
-                          class="absolute inset-0 w-full h-full object-contain p-0.5 bg-card"
+                          class="absolute inset-0 h-full w-full bg-card object-contain p-1"
                           onerror="this.remove()"
                         />
                       )}
                     </div>
-                    <span class="font-semibold text-sm truncate">{r.name}</span>
+                    <span class="truncate text-[14px] text-on-surface">{r.name}</span>
                   </div>
                   <span
-                    class={`px-2 py-0.5 rounded-full font-code-sm text-[9px] font-bold ${VERDICT_META[r.verdict].bg} ${VERDICT_META[r.verdict].text}`}
+                    class="shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold"
+                    style={`color: rgb(${VERDICT_META[r.verdict].cssVar}); border-color: rgb(${VERDICT_META[r.verdict].cssVar} / 0.35); background: rgb(${VERDICT_META[r.verdict].cssVar} / 0.1)`}
                   >
                     {r.verdict}
                   </span>
                 </a>
               ))}
+            </div>
+          </section>
+        )
+      }
+
+      {
+        sameCompany.length > 0 && (
+          <section class="mt-10">
+            <h2 class="label">also on {app.company}'s list</h2>
+            <div class="mt-3 flex flex-wrap gap-1.5">
+              {sameCompany.map((r) => (
+                <a href={`/app/${r.slug}`} class="chip no-underline">
+                  {r.name}
+                </a>
+              ))}
+              <a href={`/killed-by/${co?.slug ?? slugify(app.company)}`} class="chip no-underline">
+                all →
+              </a>
             </div>
           </section>
         )

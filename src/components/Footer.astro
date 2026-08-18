@@ -1,17 +1,89 @@
 ---
 const year = new Date().getFullYear();
+
+const cols = [
+  {
+    title: 'Browse',
+    links: [
+      { label: 'The death list', href: '/' },
+      { label: 'Graveyard', href: '/graveyard' },
+      { label: 'Kill timeline', href: '/timeline' },
+      { label: 'Compare tools', href: '/compare' },
+      { label: 'Statistics', href: '/stats' },
+    ],
+  },
+  {
+    title: 'Killed by',
+    links: [
+      { label: 'OpenAI', href: '/killed-by/openai' },
+      { label: 'Anthropic', href: '/killed-by/anthropic' },
+      { label: 'Google', href: '/killed-by/google' },
+      { label: 'xAI', href: '/killed-by/xai' },
+      { label: 'Microsoft', href: '/killed-by/microsoft' },
+    ],
+  },
+  {
+    title: 'Site',
+    links: [
+      { label: 'About the verdicts', href: '/about' },
+      { label: 'Submit a casualty', href: '/submit' },
+      { label: 'Sponsor', href: '/sponsor' },
+      { label: 'RSS feed', href: '/rss.xml' },
+    ],
+  },
+];
 ---
 
-<footer class="w-full bg-background py-8 mt-auto border-t-2 border-hair/80">
-  <div
-    class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop flex flex-col md:flex-row justify-between items-center gap-4 text-on-surface-variant font-code-sm text-xs"
-  >
-    <div class="flex gap-6">
-      <a class="hover:text-on-surface no-underline" href="/about">About</a>
-      <a class="hover:text-on-surface no-underline" href="/submit">Submit</a>
-      <a class="hover:text-on-surface no-underline" href="/sponsor">Sponsor</a>
-      <a class="hover:text-on-surface no-underline" href="#">API</a>
+<footer class="mt-auto w-full border-t border-hair bg-surface">
+  <div class="mx-auto max-w-content px-margin-mobile py-14 md:px-margin-desktop">
+    <div class="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="grid h-9 w-9 place-items-center overflow-hidden rounded-lg border border-hair bg-card">
+            <img src="/logo-mark.png" alt="" class="h-full w-full object-contain p-1" onerror="this.remove()" />
+          </span>
+          <span class="font-display text-[20px] tracking-tight">The Death of SaaS</span>
+        </div>
+        <p class="mt-4 max-w-xs text-[13.5px] leading-relaxed text-on-surface-variant">
+          A running archive of the software subscriptions that AI made optional — and the ones
+          that turned out to be worth keeping.
+        </p>
+        <div class="mt-5 flex items-center gap-2">
+          <span class="pulse-dot h-1.5 w-1.5 rounded-full bg-killed"></span>
+          <span class="font-mono text-[10px] uppercase tracking-widest text-faint">
+            updated continuously
+          </span>
+        </div>
+      </div>
+
+      {
+        cols.map((c) => (
+          <div>
+            <h3 class="label">{c.title}</h3>
+            <ul class="mt-4 space-y-2.5">
+              {c.links.map((l) => (
+                <li>
+                  <a
+                    href={l.href}
+                    class="text-[13.5px] text-on-surface-variant no-underline transition-colors hover:text-on-surface"
+                  >
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
     </div>
-    <div class="opacity-70">© {year} THEDEATHOFSAAS — a running casualty list.</div>
+
+    <div
+      class="mt-12 flex flex-col items-start justify-between gap-3 border-t border-hair pt-6 font-mono text-[11px] text-faint sm:flex-row sm:items-center"
+    >
+      <span>© {year} The Death of SaaS — an opinionated casualty archive.</span>
+      <span>
+        Verdicts are editorial, not financial advice. Prices change; so do moats.
+      </span>
+    </div>
   </div>
 </footer>

@@ -1,0 +1,69 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PageHero from '../components/PageHero.astro';
+import CompareTool from '../components/CompareTool.tsx';
+import { getApps } from '../lib/db';
+
+const apps = await getApps();
+// trim the payload sent to the client island
+const slim = apps.map((a) => ({
+  slug: a.slug,
+  name: a.name,
+  initial: a.initial,
+  logoBg: a.logoBg,
+  category: a.category,
+  categoryIcon: a.categoryIcon,
+  categoryColor: a.categoryColor,
+  company: a.company,
+  price: a.price,
+  verdict: a.verdict,
+  threat: a.threat,
+  date: a.date,
+  votes: a.votes,
+  tagline: a.tagline,
+  backstory: '',
+  alternatives: a.alternatives,
+  domain: a.domain,
+  sourceUrl: null,
+}));
+
+const pairs = [
+  ['jasper', 'copy-ai', 'grammarly'],
+  ['tableau', 'power-bi', 'metabase'],
+  ['notion', 'obsidian', 'coda'],
+  ['zoominfo', 'apollo-io', 'clay'],
+];
+---
+
+<Layout
+  title="Compare tools side by side · The Death of SaaS"
+  description="Put up to four SaaS tools next to each other: verdict, price, what replaced them, and the free escape hatch for each."
+  glow={false}
+>
+  <main class="w-full flex-1">
+    <PageHero
+      eyebrow="side by side"
+      title="Compare before you renew"
+      lede="Pick up to four tools and see the verdicts, the real annual cost, what absorbed each one, and which replacements have a usable free tier."
+    />
+
+    <div class="mx-auto max-w-content px-margin-mobile py-10 md:px-margin-desktop">
+      <CompareTool apps={slim} client:load />
+
+      <div class="mt-14">
+        <h2 class="label">popular matchups</h2>
+        <div class="mt-3 flex flex-wrap gap-2">
+          {
+            pairs
+              .filter((p) => p.every((s) => apps.some((a) => a.slug === s)))
+              .map((p) => (
+                <a href={`/compare?tools=${p.join(',')}`} class="chip no-underline">
+                  {p.map((s) => apps.find((a) => a.slug === s)?.name).join(' vs ')}
+                </a>
+              ))
+          }
+        </div>
+      </div>
+    </div>
+  </main>
+</Layout>
