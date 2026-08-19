@@ -1,7 +1,8 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import Verdict from '../components/Verdict.astro';
 import PageHero from '../components/PageHero.astro';
-import { timelineBuckets, VERDICT_META, COMPANY_META, logoUrl } from '../data/apps';
+import { timelineBuckets, VERDICT_META, COMPANY_META, logoUrl, logoFallbackUrl } from '../data/apps';
 import { getApps } from '../lib/db';
 
 const apps = await getApps();
@@ -10,6 +11,26 @@ const max = Math.max(...buckets.map((b) => b.apps.length), 1);
 const worst = buckets.reduce((a, b) => (b.apps.length > a.apps.length ? b : a), buckets[0]);
 
 const QNAME: Record<number, string> = { 1: 'Jan–Mar', 2: 'Apr–Jun', 3: 'Jul–Sep', 4: 'Oct–Dec' };
+
+// ---- chart geometry (oldest → newest, left → right) ----
+const PLOT = 132;
+const chartData = [...buckets].reverse().map((b) => {
+  const total = b.apps.length;
+  const rest = total - b.killed;
+  const unit = PLOT / max;
+  return {
+    key: b.key,
+    year: b.year,
+    quarter: b.quarter,
+    total,
+    killed: b.killed,
+    rest,
+    spend: b.spend,
+    killH: Math.max(b.killed > 0 ? 3 : 0, Math.round(b.killed * unit)),
+    restH: Math.max(rest > 0 ? 3 : 0, Math.round(rest * unit)),
+    isPeak: b.key === worst.key,
+  };
+});
 ---
 
 <Layout
@@ -23,29 +44,120 @@ const QNAME: Record<number, string> = { 1: 'Jan–Mar', 2: 'Apr–Jun', 3: 'Jul�
       title="The kill timeline"
       lede={`Every entry in the archive is dated to the launch that changed its economics. ${worst ? `The worst quarter so far was ${worst.key.replace('-', ' ')}, with ${worst.apps.length} tools affected.` : ''}`}
     >
-      <!-- sparkline of quarters -->
-      <div class="mt-8 flex items-end gap-1 overflow-x-auto rounded-xl border border-hair bg-card p-4">
-        {
-          [...buckets].reverse().map((b) => (
-            <a
-              href={`#${b.key}`}
-              title={`${b.key}: ${b.apps.length} tools`}
-              class="group flex min-w-[26px] flex-1 flex-col items-center gap-1.5 no-underline"
-            >
-              <span class="tnum font-mono text-[9px] text-faint opacity-0 transition-opacity group-hover:opacity-100">
-                {b.apps.length}
-              </span>
-              <span
-                class="w-full rounded-t bg-killed/70 transition-colors group-hover:bg-killed"
-                style={`height:${Math.max(6, (b.apps.length / max) * 90)}px`}
-              />
-              <span class="font-mono text-[8.5px] text-faint">
-                {String(b.year).slice(2)}Q{b.quarter}
-              </span>
-            </a>
-          ))
-        }
-      </div>
+      <!-- ========================================== quarterly kill chart -->
+      <figure class="mt-8 rounded-xl border border-hair bg-card p-4 sm:p-5">
+        <figcaption class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+          <span class="text-[13px] font-medium text-on-surface">
+            Tools affected per quarter
+          </span>
+          <!-- legend: 2 series, so identity is never colour-alone -->
+          <span class="flex items-center gap-4 font-mono text-[10.5px] text-on-surface-variant">
+            <span class="flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-[2px]" style="background: rgb(var(--c-chart-killed))"></span>
+              killed
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-[2px]" style="background: rgb(var(--c-chart-rest))"></span>
+              wounded / survived
+            </span>
+          </span>
+        </figcaption>
+
+        <div class="mt-4 flex gap-3">
+          <!-- y axis -->
+          <div
+            class="relative hidden w-6 shrink-0 sm:block"
+            style={`height:${PLOT}px`}
+            aria-hidden="true"
+          >
+            <span class="tnum absolute right-0 top-0 -translate-y-1/2 font-mono text-[9.5px] text-faint">
+              {max}
+            </span>
+            <span class="tnum absolute right-0 top-1/2 -translate-y-1/2 font-mono text-[9.5px] text-faint/70">
+              {Math.round(max / 2)}
+            </span>
+            <span class="tnum absolute bottom-0 right-0 translate-y-1/2 font-mono text-[9.5px] text-faint">
+              0
+            </span>
+          </div>
+
+          <div class="min-w-0 flex-1 overflow-x-auto pb-1">
+            <div class="relative" style={`height:${PLOT}px`}>
+              <!-- recessive gridlines -->
+              <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+                <div class="absolute inset-x-0 top-0 border-t border-dashed border-hair"></div>
+                <div class="absolute inset-x-0 top-1/2 border-t border-dashed border-hair/60"></div>
+                <div class="absolute inset-x-0 bottom-0 border-t border-hair-strong"></div>
+              </div>
+
+              <ol class="relative flex h-full list-none items-end gap-[3px] p-0">
+                {
+                  chartData.map((b) => (
+                    <li class="min-w-[18px] flex-1">
+                      <a
+                        href={`#${b.key}`}
+                        class="group relative flex h-full w-full flex-col justify-end no-underline outline-none"
+                        aria-label={`${b.year} Q${b.quarter}: ${b.total} tools, ${b.killed} killed`}
+                      >
+                        {/* remainder sits above the kills, 2px surface gap between */}
+                        {b.rest > 0 && (
+                          <span
+                            class="w-full rounded-t-[4px] transition-opacity group-hover:opacity-80"
+                            style={`height:${b.restH}px; background: rgb(var(--c-chart-rest)); margin-bottom:2px`}
+                          />
+                        )}
+                        {b.killed > 0 && (
+                          <span
+                            class:list={['w-full transition-opacity group-hover:opacity-80', b.rest === 0 && 'rounded-t-[4px]']}
+                            style={`height:${b.killH}px; background: rgb(var(--c-chart-killed))`}
+                          />
+                        )}
+
+                        {/* hover tooltip */}
+                        <span
+                          class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 hidden -translate-x-1/2
+                            whitespace-nowrap rounded-lg border border-hair bg-surface-container-high px-2.5 py-1.5
+                            text-left font-mono text-[10.5px] leading-snug text-on-surface shadow-lift
+                            group-hover:block group-focus-visible:block"
+                        >
+                          <b class="font-semibold">{b.year} Q{b.quarter}</b><br />
+                          {b.total} tools · <span style="color: rgb(var(--c-chart-killed))">{b.killed} killed</span>
+                          {b.spend > 0 && <><br />${b.spend.toLocaleString()}/mo at risk</>}
+                        </span>
+                      </a>
+                    </li>
+                  ))
+                }
+              </ol>
+            </div>
+
+            <!-- x axis -->
+            <ol class="mt-1.5 flex list-none gap-[3px] p-0">
+              {
+                chartData.map((b) => (
+                  <li class="min-w-[18px] flex-1 text-center">
+                    <span
+                      class:list={[
+                        'block font-mono text-[8.5px]',
+                        b.isPeak ? 'font-semibold text-on-surface' : 'text-faint',
+                      ]}
+                    >
+                      {b.quarter === 1 ? `’${String(b.year).slice(2)}` : `Q${b.quarter}`}
+                    </span>
+                  </li>
+                ))
+              }
+            </ol>
+          </div>
+        </div>
+
+        <p class="mt-3 border-t border-hair pt-3 font-mono text-[10.5px] text-faint">
+          Peak: <span class="text-on-surface">{worst.year} Q{worst.quarter}</span> —
+          {worst.apps.length} tools affected, {worst.killed} of them killed. Hover a bar for detail;
+          the full quarter-by-quarter breakdown is listed below.
+        </p>
+      </figure>
+
     </PageHero>
 
     <div class="mx-auto max-w-4xl px-margin-mobile py-12 md:px-margin-desktop">
@@ -82,19 +194,15 @@ const QNAME: Record<number, string> = { 1: 'Jan–Mar', 2: 'Apr–Jun', 3: 'Jul�
                           alt=""
                           loading="lazy"
                           class="absolute inset-0 h-full w-full bg-card object-contain p-1"
-                          onerror="this.remove()"
+                          data-fallback={logoFallbackUrl(a.domain)}
+                    onerror="window.__logoFallback(this)"
                         />
                       )}
                     </div>
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-2">
                         <span class="truncate text-[14px] font-medium text-on-surface">{a.name}</span>
-                        <span
-                          class="shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[8.5px] font-semibold"
-                          style={`color: rgb(${VERDICT_META[a.verdict].cssVar}); border-color: rgb(${VERDICT_META[a.verdict].cssVar} / 0.35); background: rgb(${VERDICT_META[a.verdict].cssVar} / 0.1)`}
-                        >
-                          {a.verdict}
-                        </span>
+                        <Verdict v={a.verdict} />
                       </div>
                       <div class="clamp-2 mt-0.5 font-mono text-[11px] leading-snug text-faint">
                         <span style={`color:${COMPANY_META[a.company]?.color ?? '#98A1AE'}`}>

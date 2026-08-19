@@ -36,6 +36,16 @@
   --c-hair-strong: 56 63 56;
 
   --c-killed: 255 68 68; /* #FF4444 */
+  /* chart series — validated (CVD/contrast) against the card surface #131613 */
+  --c-chart-killed: 255 68 68;
+  --c-chart-rest: 142 155 141; /* #8E9B8D recessive remainder */
+  /* answer badges — solid fills. ink chosen for >=4.5:1 on the fill. */
+  --c-badge-yes: 51 230 103; /* #33E667 */
+  --c-badge-yes-ink: 0 0 0;
+  --c-badge-kinda: 255 176 0; /* #FFB000 */
+  --c-badge-kinda-ink: 0 0 0;
+  --c-badge-no: 255 68 68; /* #FF4444 */
+  --c-badge-no-ink: 255 255 255;
   --c-wounded: 255 176 0; /* #FFB000 */
   --c-survived: 51 230 103; /* #33E667 */
 
@@ -71,6 +81,17 @@
   --c-hair-strong: 194 194 185;
 
   --c-killed: 208 38 38;
+  /* chart series — validated against the card surface #FFFFFF */
+  --c-chart-killed: 208 38 38;
+  --c-chart-rest: 124 133 122; /* #7C857A recessive remainder */
+  /* answer badges — vivid on paper too. The old darkened steps (#AA6C00 etc.)
+     read muddy as solid fills; these keep the dark-mode punch and stay legible. */
+  --c-badge-yes: 22 163 74; /* #16A34A — 6.4:1 on black ink */
+  --c-badge-yes-ink: 0 0 0;
+  --c-badge-kinda: 255 176 0; /* #FFB000 — 11.5:1 on black ink */
+  --c-badge-kinda-ink: 0 0 0;
+  --c-badge-no: 220 38 38; /* #DC2626 — 4.8:1 on white ink */
+  --c-badge-no-ink: 255 255 255;
   --c-wounded: 170 108 0;
   --c-survived: 0 132 58;
 
@@ -243,6 +264,28 @@ body::before {
   .prose-editorial p + p {
     @apply mt-4;
   }
+}
+
+/* ---- fill-in-the-blank underscores in the hero headline ---- */
+.blank {
+  display: inline-flex;
+  gap: 0.14em;
+  vertical-align: baseline;
+  /* nudge the bars down to sit on the text baseline */
+  transform: translateY(0.06em);
+}
+.blank::before,
+.blank::after {
+  content: '';
+}
+.blank::before,
+.blank i,
+.blank::after {
+  display: block;
+  width: 0.42em;
+  height: 0.1em;
+  border-radius: 1px;
+  background: rgb(var(--c-primary));
 }
 
 /* ---- motion ---- */

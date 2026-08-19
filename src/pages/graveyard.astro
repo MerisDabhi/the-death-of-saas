@@ -1,8 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
-import AppTile from '../components/AppTile.astro';
-import { categoryStats, slugify, logoUrl } from '../data/apps';
+import { categoryStats, slugify, logoUrl, logoFallbackUrl, COMPANY_META } from '../data/apps';
 import { getApps } from '../lib/db';
 
 const apps = await getApps();
@@ -12,8 +11,17 @@ const killed = apps
 
 const monthly = killed.reduce((s, a) => s + a.price, 0);
 const byCat = categoryStats(killed);
-const byYear = [...new Set(killed.map((a) => a.date.slice(0, 4)))].sort().reverse();
-const priciest = [...killed].sort((a, b) => b.price - a.price).slice(0, 5);
+
+// Grouped into a chronological roll — the point of a graveyard is the dates.
+const years = [...new Set(killed.map((a) => a.date.slice(0, 4)))].sort().reverse();
+const roll = years.map((y) => {
+  const rows = killed.filter((a) => a.date.slice(0, 4) === y);
+  return { year: y, rows, spend: rows.reduce((s, a) => s + a.price, 0) };
+});
+const peakYear = [...roll].sort((a, b) => b.rows.length - a.rows.length)[0];
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthOf = (d: string) => MONTHS[Number(d.slice(5, 7)) - 1] ?? '';
 ---
 
 <Layout
@@ -25,115 +33,113 @@ const priciest = [...killed].sort((a, b) => b.price - a.price).slice(0, 5);
     <PageHero
       eyebrow="the graveyard"
       title="Subscriptions that stopped making sense"
-      lede={`${killed.length} tools where the job you were paying for became a native feature somewhere else. Collectively $${monthly.toLocaleString()} a month, or $${(monthly * 12).toLocaleString()} a year, of software that a free tier now covers.`}
-      accent="rgb(255 68 56)"
-    >
-      <div class="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-hair bg-hair sm:grid-cols-4">
-        {
-          [
-            ['buried', killed.length.toLocaleString()],
-            ['$/month', `$${monthly.toLocaleString()}`],
-            ['$/year', `$${(monthly * 12).toLocaleString()}`],
-            ['categories hit', String(byCat.length)],
-          ].map(([k, val]) => (
-            <div class="bg-card px-4 py-4">
-              <div class="tnum font-display text-[26px] leading-none text-killed">{val}</div>
-              <div class="label mt-1">{k}</div>
+      lede={`${killed.length} tools whose core job became a native feature somewhere else — $${monthly.toLocaleString()}/mo of software a free tier now covers. Listed newest first, with the price you no longer pay.`}
+      accent="rgb(var(--c-killed))"
+    />
+
+    <div class="mx-auto max-w-content px-margin-mobile pb-20 pt-4 md:px-margin-desktop">
+      <!-- ============================================ chronological roll -->
+      {
+        roll.map(({ year, rows, spend }) => (
+          <section class="mt-10 first:mt-0">
+            <!-- year marker -->
+            <div class="flex items-baseline gap-4 border-b border-hair pb-2">
+              <h2 class="tnum font-display text-[30px] leading-none text-on-surface">{year}</h2>
+              <span class="font-mono text-[11px] text-faint">
+                {rows.length} buried · ${spend.toLocaleString()}/mo
+              </span>
+              {peakYear && year === peakYear.year && rows.length > 1 && (
+                <span class="ml-auto font-mono text-[10px] uppercase tracking-[0.16em] text-killed">
+                  worst year
+                </span>
+              )}
             </div>
-          ))
-        }
-      </div>
-    </PageHero>
 
-    <div class="mx-auto max-w-content px-margin-mobile py-12 md:px-margin-desktop">
-      <!-- headstone wall -->
-      <h2 class="label">the wall</h2>
-      <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {
-          killed.map((a) => (
-            <a
-              href={`/app/${a.slug}`}
-              class="group relative flex flex-col items-center gap-2 overflow-hidden rounded-t-[3rem] border border-hair bg-card px-4 pb-4 pt-7 text-center no-underline transition-all hover:border-killed/40 hover:bg-card-hover"
-            >
-              <div
-                class="relative grid h-11 w-11 place-items-center overflow-hidden rounded-lg border border-hair text-sm font-semibold text-white/80 grayscale transition-all group-hover:grayscale-0"
-                style={`background-color:${a.logoBg}`}
-              >
-                {a.initial}
-                {logoUrl(a.domain) && (
-                  <img
-                    src={logoUrl(a.domain)}
-                    alt=""
-                    loading="lazy"
-                    class="absolute inset-0 h-full w-full bg-card object-contain p-2"
-                    onerror="this.remove()"
-                  />
-                )}
-              </div>
-              <div class="text-[14px] font-medium text-on-surface">{a.name}</div>
-              <div class="font-mono text-[10px] uppercase tracking-widest text-faint">
-                {a.date.slice(0, 4)}
-              </div>
-              <div class="clamp-2 font-mono text-[10.5px] leading-snug text-faint opacity-70">
-                {a.category} · ${a.price}/mo
-              </div>
-              <div
-                class="absolute inset-x-0 bottom-0 h-0.5 origin-left scale-x-0 bg-killed transition-transform group-hover:scale-x-100"
-              >
-              </div>
-            </a>
-          ))
-        }
-      </div>
-
-      <!-- context columns -->
-      <div class="mt-14 grid gap-8 lg:grid-cols-2">
-        <section>
-          <h2 class="label">most expensive losses</h2>
-          <div class="mt-3 flex flex-col gap-1.5">
-            {
-              priciest.map((a) => (
-                <a href={`/app/${a.slug}`} class="card-i flex items-center justify-between gap-3 px-4 py-3 no-underline">
-                  <span class="truncate text-[14px] text-on-surface">{a.name}</span>
-                  <span class="tnum shrink-0 font-mono text-[13px] text-killed">
-                    ${a.price}/mo
-                  </span>
-                </a>
-              ))
-            }
-          </div>
-        </section>
-
-        <section>
-          <h2 class="label">where the bodies are</h2>
-          <div class="mt-3 flex flex-col gap-1.5">
-            {
-              byCat.slice(0, 5).map((c) => (
-                <a
-                  href={`/category/${c.slug}`}
-                  class="card-i flex items-center justify-between gap-3 px-4 py-3 no-underline"
-                >
-                  <span class="flex min-w-0 items-center gap-2">
-                    <span class="material-symbols-outlined text-[15px]" style={`color:${c.color}`}>
-                      {c.icon}
+            <ul class="mt-1 list-none p-0">
+              {rows.map((a) => (
+                <li>
+                  <a
+                    href={`/app/${a.slug}`}
+                    class="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-hair/60 py-3 no-underline
+                      transition-colors hover:bg-card sm:grid-cols-[3.2rem_auto_minmax(0,1fr)_auto] sm:gap-4"
+                  >
+                    <span class="hidden font-mono text-[11px] text-faint sm:block">
+                      {monthOf(a.date)}
                     </span>
-                    <span class="truncate text-[14px] text-on-surface">{c.name}</span>
-                  </span>
-                  <span class="tnum shrink-0 font-mono text-[13px] text-faint">{c.total} killed</span>
-                </a>
-              ))
-            }
-          </div>
-        </section>
-      </div>
 
-      <div class="mt-14 rounded-xl border border-hair bg-card p-6 text-center">
-        <p class="font-display text-[22px] text-on-surface">Think something else belongs here?</p>
-        <p class="mt-2 text-[14px] text-on-surface-variant">
-          The archive is opinionated but not closed. Nominate a casualty and make the case.
-        </p>
-        <a href="/submit" class="btn-primary mt-5">Submit a casualty</a>
-      </div>
+                    <span
+                      class="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-hair text-[11px] font-semibold text-white/80 opacity-60 grayscale transition-all group-hover:opacity-100 group-hover:grayscale-0"
+                      style={`background-color:${a.logoBg}`}
+                    >
+                      {a.initial}
+                      {logoUrl(a.domain) && (
+                        <img
+                          src={logoUrl(a.domain)}
+                          alt=""
+                          loading="lazy"
+                          class="absolute inset-0 h-full w-full bg-card object-contain p-1.5"
+                          data-fallback={logoFallbackUrl(a.domain)}
+                          onerror="window.__logoFallback(this)"
+                        />
+                      )}
+                    </span>
+
+                    <span class="min-w-0">
+                      <span class="block truncate text-[14.5px] font-medium text-on-surface">
+                        {a.name}
+                      </span>
+                      <span class="mt-0.5 block truncate font-mono text-[11px] text-faint">
+                        <span style={`color:${COMPANY_META[a.company]?.color ?? 'inherit'}`}>
+                          {a.company}
+                        </span>
+                        <span class="opacity-50"> — </span>
+                        {a.threat}
+                      </span>
+                    </span>
+
+                    <span class="shrink-0 text-right">
+                      <span class="tnum block font-mono text-[13px] text-faint line-through decoration-killed/70 decoration-[1.5px]">
+                        ${a.price.toLocaleString()}/mo
+                      </span>
+                      <span class="mt-0.5 hidden font-mono text-[10px] uppercase tracking-[0.14em] text-faint/70 sm:block">
+                        {a.category}
+                      </span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+
+      <!-- ================================================ where it hurt -->
+      <section class="mt-14">
+        <h2 class="label">where the bodies are</h2>
+        <div class="mt-3 flex flex-wrap gap-2">
+          {
+            byCat.slice(0, 12).map((c) => (
+              <a
+                href={`/category/${c.slug}`}
+                class="chip no-underline hover:border-killed/40 hover:text-on-surface"
+              >
+                <span class="material-symbols-outlined text-[14px]" style={`color:${c.color}`}>
+                  {c.icon}
+                </span>
+                {c.name}
+                <span class="tnum ml-1 text-faint">{c.total}</span>
+              </a>
+            ))
+          }
+        </div>
+      </section>
+
+      <p class="mt-12 border-t border-hair pt-6 font-mono text-[12px] text-faint">
+        Think something else belongs here?
+        <a href="/submit" class="ml-1 text-primary no-underline hover:underline">
+          Nominate a casualty →
+        </a>
+      </p>
     </div>
   </main>
 </Layout>

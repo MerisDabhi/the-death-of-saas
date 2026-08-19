@@ -1,5 +1,6 @@
 ---
-import { VERDICT_META, logoUrl, type App } from '../data/apps';
+import { VERDICT_META, logoUrl, logoFallbackUrl, type App } from '../data/apps';
+import Verdict from './Verdict.astro';
 interface Props { app: App; showTagline?: boolean }
 const { app, showTagline = true } = Astro.props as Props;
 const v = VERDICT_META[app.verdict];
@@ -21,7 +22,8 @@ const logo = logoUrl(app.domain);
               alt=""
               loading="lazy"
               class="absolute inset-0 h-full w-full bg-card object-contain p-1.5"
-              onerror="this.remove()"
+              data-fallback={logoFallbackUrl(app.domain)}
+              onerror="window.__logoFallback(this)"
             />
           )
         }
@@ -36,12 +38,7 @@ const logo = logoUrl(app.domain);
         </div>
       </div>
     </div>
-    <span
-      class="shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold"
-      style={`color: rgb(${v.cssVar}); border-color: rgb(${v.cssVar} / 0.35); background: rgb(${v.cssVar} / 0.1)`}
-    >
-      {app.verdict}
-    </span>
+    <Verdict v={app.verdict} />
   </div>
   {showTagline && <p class="clamp-3 text-[13px] leading-relaxed text-on-surface-variant">{app.tagline}</p>}
   <div class="mt-auto flex items-center justify-between border-t border-hair pt-3 font-mono text-[11px] text-faint">

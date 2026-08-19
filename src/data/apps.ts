@@ -105,10 +105,34 @@ export interface App {
   sourceUrl?: string | null;
 }
 
-/** Real favicon/logo for a tool's domain (falls back to the letter chip on error). */
-export function logoUrl(domain?: string | null): string | null {
+/** Reduce a stored domain to a bare hostname the icon services can resolve. */
+export function logoHost(domain?: string | null): string | null {
   if (!domain) return null;
-  return `https://icons.duckduckgo.com/ip3/${domain}.ico`;
+  const host = domain
+    .trim()
+    .replace(/^https?:\/\//, '')
+    .replace(/^www\./, '')
+    .split('/')[0]
+    .split('?')[0]
+    .toLowerCase();
+  return host || null;
+}
+
+/**
+ * Primary favicon source. Paths are stripped first — `icons.duckduckgo.com`
+ * 404s on anything that isn't a bare host (e.g. `adobe.com/products/premiere`).
+ */
+export function logoUrl(domain?: string | null): string | null {
+  const host = logoHost(domain);
+  if (!host) return null;
+  return `https://icons.duckduckgo.com/ip3/${host}.ico`;
+}
+
+/** Second source, tried in the browser when the primary 404s. */
+export function logoFallbackUrl(domain?: string | null): string | null {
+  const host = logoHost(domain);
+  if (!host) return null;
+  return `https://www.google.com/s2/favicons?sz=128&domain=${host}`;
 }
 
 export const VERDICT_META: Record<
@@ -123,36 +147,48 @@ export const VERDICT_META: Record<
     dot: string;
     /** css var reference so inline styles can theme-flip */
     cssVar: string;
+    /** solid answer-badge fill + ink */
+    badgeVar: string;
+    badgeInk: string;
     blurb: string;
   }
 > = {
+  // The site asks "Can AI replace ___?" — the verdict answers that question,
+  // so the badge reads YES / KINDA / NOT REALLY. Colour follows the answer:
+  // green = yes (stop paying), amber = partly, red = no (keep paying).
   KILLED: {
-    label: 'KILLED',
-    bg: 'bg-killed',
-    text: 'text-white',
-    soft: 'bg-killed/12 text-killed border border-killed/30',
-    dot: '#FF4438',
-    cssVar: 'var(--c-killed)',
+    label: 'YES',
+    bg: 'bg-survived',
+    text: 'text-black',
+    soft: 'bg-survived/12 text-survived border border-survived/30',
+    dot: '#33E667',
+    cssVar: 'var(--c-survived)',
+    badgeVar: 'var(--c-badge-yes)',
+    badgeInk: 'var(--c-badge-yes-ink)',
     blurb:
       'A native AI feature replaced the core job this tool was paid for. Hard to justify the subscription today.',
   },
   WOUNDED: {
-    label: 'WOUNDED',
+    label: 'KINDA',
     bg: 'bg-wounded',
     text: 'text-black',
     soft: 'bg-wounded/12 text-wounded border border-wounded/30',
-    dot: '#FFB63D',
+    dot: '#FFB000',
     cssVar: 'var(--c-wounded)',
+    badgeVar: 'var(--c-badge-kinda)',
+    badgeInk: 'var(--c-badge-kinda-ink)',
     blurb:
       'The headline capability is now bundled elsewhere, but the product still holds real value in the margins.',
   },
   SURVIVED: {
-    label: 'SURVIVED',
-    bg: 'bg-survived',
-    text: 'text-black',
-    soft: 'bg-survived/12 text-survived border border-survived/30',
-    dot: '#35D6A4',
-    cssVar: 'var(--c-survived)',
+    label: 'NOT REALLY',
+    bg: 'bg-killed',
+    text: 'text-white',
+    soft: 'bg-killed/12 text-killed border border-killed/30',
+    dot: '#FF4444',
+    cssVar: 'var(--c-killed)',
+    badgeVar: 'var(--c-badge-no)',
+    badgeInk: 'var(--c-badge-no-ink)',
     blurb:
       'The AI came for it and missed. The moat — workflow, data, taste, or trust — held.',
   },

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { logoUrl, VERDICT_META, type App } from '../data/apps';
+import { logoUrl, logoFallbackUrl, VERDICT_META, type App } from '../data/apps';
 
 const MAX = 4;
 
@@ -44,6 +44,30 @@ export default function CompareTool({ apps }: { apps: App[] }) {
 
   const totalSpend = picked.reduce((s, a) => s + a.price, 0);
   const cuttable = picked.filter((a) => a.verdict !== 'SURVIVED').reduce((s, a) => s + a.price, 0);
+  const maxPrice = Math.max(...picked.map((a) => a.price), 1);
+
+  // What the reader should actually do with each pick.
+  const ADVICE: Record<App['verdict'], { verb: string; tone: string }> = {
+    KILLED: { verb: 'cancel it', tone: 'var(--c-badge-yes)' },
+    WOUNDED: { verb: 'downgrade', tone: 'var(--c-badge-kinda)' },
+    SURVIVED: { verb: 'keep paying', tone: 'var(--c-badge-no)' },
+  };
+
+  // Head-to-heads worth clicking: same category, opposite verdicts.
+  const matchups = useMemo(() => {
+    const byCat = new Map<string, App[]>();
+    for (const a of apps) {
+      if (!byCat.has(a.category)) byCat.set(a.category, []);
+      byCat.get(a.category)!.push(a);
+    }
+    const out: { a: App; b: App }[] = [];
+    for (const [, list] of byCat) {
+      const dead = list.filter((x) => x.verdict === 'KILLED').sort((x, y) => y.price - x.price)[0];
+      const alive = list.filter((x) => x.verdict === 'SURVIVED').sort((x, y) => y.price - x.price)[0];
+      if (dead && alive) out.push({ a: dead, b: alive });
+    }
+    return out.sort((x, y) => y.a.price + y.b.price - (x.a.price + x.b.price)).slice(0, 5);
+  }, [apps]);
 
   const ROWS: { label: string; render: (a: App) => any }[] = [
     {
@@ -52,15 +76,10 @@ export default function CompareTool({ apps }: { apps: App[] }) {
         const m = VERDICT_META[a.verdict];
         return (
           <span
-            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold"
-            style={{
-              color: `rgb(${m.cssVar})`,
-              borderColor: `rgb(${m.cssVar} / 0.35)`,
-              backgroundColor: `rgb(${m.cssVar} / 0.1)`,
-            }}
+            className="inline-flex min-w-[6.4rem] items-center justify-center whitespace-nowrap rounded-md px-2.5 py-1.5 font-mono text-[10.5px] font-bold tracking-[0.06em]"
+            style={{ backgroundColor: `rgb(${m.badgeVar})`, color: `rgb(${m.badgeInk})` }}
           >
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: `rgb(${m.cssVar})` }} />
-            {a.verdict}
+            {m.label}
           </span>
         );
       },
@@ -69,9 +88,21 @@ export default function CompareTool({ apps }: { apps: App[] }) {
     {
       label: 'Price',
       render: (a) => (
-        <span className="tnum font-mono text-on-surface">
-          {a.price === 0 ? 'free' : `$${a.price}/mo`}
-        </span>
+        <div>
+          <span className="tnum font-mono text-on-surface">
+            {a.price === 0 ? 'free' : `$${a.price}/mo`}
+          </span>
+          {/* relative bar — see the gap, don't do the arithmetic */}
+          <span className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
+            <span
+              className="block h-full rounded-full"
+              style={{
+                width: `${Math.max(2, (a.price / maxPrice) * 100)}%`,
+                background: `rgb(${VERDICT_META[a.verdict].badgeVar})`,
+              }}
+            />
+          </span>
+        </div>
       ),
     },
     {
@@ -165,38 +196,106 @@ export default function CompareTool({ apps }: { apps: App[] }) {
       </div>
 
       {picked.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-hair py-16 text-center">
-          <div className="font-display text-3xl text-faint">Nothing to compare yet</div>
-          <p className="mt-2 font-mono text-[12.5px] text-on-surface-variant">
-            Search above, or tick the <span className="text-on-surface">+</span> on any row in the
-            death list.
-          </p>
-          <a href="/" className="btn-ghost mt-5 !text-[13px]">
-            Browse the list
-          </a>
+        <div className="rounded-xl border border-dashed border-hair p-6 sm:p-8">
+          <div className="text-center">
+            <div className="font-display text-[26px] text-on-surface">Pick a fight</div>
+            <p className="mx-auto mt-1.5 max-w-md font-mono text-[12.5px] text-on-surface-variant">
+              Put up to {MAX} tools side by side. Or start with one of these — same category, one
+              got replaced, one held the line.
+            </p>
+          </div>
+
+          {/* pre-built head-to-heads: the page is never a blank box */}
+          <ul className="mx-auto mt-6 flex max-w-2xl list-none flex-col gap-2 p-0">
+            {matchups.map(({ a, b }) => (
+              <li key={a.slug + b.slug}>
+                <button
+                  onClick={() => setSlugs([a.slug, b.slug])}
+                  className="card-i group flex w-full items-center gap-3 px-4 py-3 text-left"
+                >
+                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-on-surface">
+                    {a.name}
+                  </span>
+                  <span className="shrink-0 font-display text-[13px] italic text-faint">vs</span>
+                  <span className="min-w-0 flex-1 truncate text-right text-[13.5px] font-medium text-on-surface sm:text-left">
+                    {b.name}
+                  </span>
+                  <span className="hidden shrink-0 font-mono text-[10.5px] text-faint sm:block">
+                    {a.category}
+                  </span>
+                  <span className="material-symbols-outlined shrink-0 text-[16px] text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-primary">
+                    arrow_forward
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : (
         <>
+          {/* scoreboard — the answer, before the spec table */}
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {picked.map((a) => {
+              const m = VERDICT_META[a.verdict];
+              const ad = ADVICE[a.verdict];
+              return (
+                <div
+                  key={a.slug}
+                  className="relative overflow-hidden rounded-xl border border-hair bg-card p-4"
+                >
+                  <span
+                    className="absolute inset-x-0 top-0 h-1"
+                    style={{ background: `rgb(${m.badgeVar})` }}
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <a
+                      href={`/app/${a.slug}`}
+                      className="truncate text-[14px] font-medium text-on-surface no-underline hover:text-primary"
+                    >
+                      {a.name}
+                    </a>
+                    <span className="tnum shrink-0 font-mono text-[12px] text-faint">
+                      {a.price === 0 ? 'free' : `$${a.price}`}
+                    </span>
+                  </div>
+                  <span
+                    className="mt-2.5 inline-flex min-w-[6.4rem] items-center justify-center rounded-md px-2.5 py-1.5 font-mono text-[10.5px] font-bold tracking-[0.06em]"
+                    style={{ backgroundColor: `rgb(${m.badgeVar})`, color: `rgb(${m.badgeInk})` }}
+                  >
+                    {m.label}
+                  </span>
+                  <div
+                    className="mt-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em]"
+                    style={{ color: `rgb(${ad.tone})` }}
+                  >
+                    → {ad.verb}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* the receipt */}
           {picked.length > 1 && (
-            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-hair bg-hair sm:grid-cols-3">
-              <div className="bg-card px-4 py-4">
-                <div className="tnum font-display text-[26px] leading-none text-on-surface">
-                  ${totalSpend.toLocaleString()}
-                </div>
-                <div className="label mt-1">combined $/mo</div>
-              </div>
-              <div className="bg-card px-4 py-4">
-                <div className="tnum font-display text-[26px] leading-none text-primary">
-                  ${cuttable.toLocaleString()}
-                </div>
-                <div className="label mt-1">not rated "survived"</div>
-              </div>
-              <div className="col-span-2 bg-card px-4 py-4 sm:col-span-1">
-                <div className="tnum font-display text-[26px] leading-none text-on-surface-variant">
-                  ${(cuttable * 12).toLocaleString()}
-                </div>
-                <div className="label mt-1">per year at risk</div>
-              </div>
+            <div className="rounded-xl border border-hair bg-surface-container-low p-5">
+              <div className="label">the receipt</div>
+              <p className="mt-2 text-[15px] leading-relaxed text-on-surface">
+                You are comparing{' '}
+                <span className="tnum font-semibold">${totalSpend.toLocaleString()}/mo</span> of
+                software.{' '}
+                {cuttable > 0 ? (
+                  <>
+                    <span className="tnum font-semibold" style={{ color: 'rgb(var(--c-badge-yes))' }}>
+                      ${cuttable.toLocaleString()}/mo
+                    </span>{' '}
+                    of that is rated YES or KINDA — cancel those and you keep{' '}
+                    <span className="tnum font-semibold">${(cuttable * 12).toLocaleString()}</span> a
+                    year.
+                  </>
+                ) : (
+                  <>Every one of these held the line. Nothing here is safe to cut.</>
+                )}
+              </p>
             </div>
           )}
 
@@ -225,7 +324,14 @@ export default function CompareTool({ apps }: { apps: App[] }) {
                                 alt=""
                                 className="absolute inset-0 h-full w-full bg-card object-contain p-1"
                                 onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
+                                  const img = e.currentTarget;
+                                  const next = logoFallbackUrl(a.domain);
+                                  if (next && img.dataset.tried !== '1' && img.src !== next) {
+                                    img.dataset.tried = '1';
+                                    img.src = next;
+                                    return;
+                                  }
+                                  img.style.display = 'none';
                                 }}
                               />
                             )}

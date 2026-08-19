@@ -2,28 +2,12 @@
 import Layout from '../layouts/Layout.astro';
 import SponsorRail from '../components/SponsorRail.astro';
 import DeathList from '../components/DeathList.tsx';
-import { CATEGORIES, VERDICT_META } from '../data/apps';
+import { CATEGORIES } from '../data/apps';
 import { getApps } from '../lib/db';
 
 const apps = await getApps();
 const categories = CATEGORIES.map((c) => ({ name: c.name, icon: c.icon, color: c.color }))
   .filter((c) => apps.some((a) => a.category === c.name));
-
-const killed = apps.filter((a) => a.verdict === 'KILLED');
-
-const wounded = apps.filter((a) => a.verdict === 'WOUNDED');
-const survived = apps.filter((a) => a.verdict === 'SURVIVED');
-
-// monthly spend represented by everything AI has made optional
-const atRisk = apps
-  .filter((a) => a.verdict !== 'SURVIVED')
-  .reduce((sum, a) => sum + a.price, 0);
-
-const verdicts = [
-  { key: 'KILLED', label: 'killed', n: killed.length, hint: 'a native feature does the job' },
-  { key: 'WOUNDED', label: 'wounded', n: wounded.length, hint: 'still useful, no longer essential' },
-  { key: 'SURVIVED', label: 'survived', n: survived.length, hint: 'the moat held' },
-];
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -38,53 +22,19 @@ const jsonLd = {
 <Layout jsonLd={jsonLd}>
   <main class="flex w-full flex-1 flex-col items-center">
     <!-- ============================================================ hero -->
-    <section class="relative w-full border-b border-hair">
-      <div class="grid-bg pointer-events-none absolute inset-x-0 top-0 h-[420px]" aria-hidden="true"></div>
+    <section class="relative w-full">
+      <div class="grid-bg pointer-events-none absolute inset-x-0 top-0 h-[260px]" aria-hidden="true"></div>
 
-      <div class="relative mx-auto w-full max-w-content px-margin-mobile pb-12 pt-14 md:px-margin-desktop md:pt-20">
-        <div class="flex max-w-3xl flex-col gap-5">
-          <span class="flex items-center gap-2 font-mono text-[11px] text-faint">
-            <span class="pulse-dot h-1.5 w-1.5 rounded-full bg-killed"></span>
-            {apps.length.toLocaleString()} tools judged · updated continuously
-          </span>
+      <div
+        class="relative mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-margin-mobile py-14 text-center md:py-16"
+      >
+        <h1 class="text-balance font-display text-display-xl text-on-surface">
+          Can AI replace <span class="blank" aria-label="any tool"><i></i></span>?
+        </h1>
 
-          <h1 class="text-balance font-display text-display-xl text-on-surface">
-            Which software did <span class="text-primary">AI</span> make optional?
-          </h1>
-
-          <p class="max-w-xl text-pretty text-[15px] leading-relaxed text-on-surface-variant">
-            One question per tool: can AI do this for you now, or is it still worth paying for?
-          </p>
-        </div>
-
-        <!-- verdict breakdown — each one filters the list -->
-        <div class="mt-9 grid gap-px overflow-hidden rounded-xl border border-hair bg-hair sm:grid-cols-3">
-          {
-            verdicts.map((v) => (
-              <a
-                href={`/?verdict=${v.key}#list`}
-                class="group flex flex-col gap-1 bg-background px-5 py-4 no-underline transition-colors hover:bg-card"
-              >
-                <span class="flex items-baseline gap-2">
-                  <span
-                    class="tnum font-display text-[30px] leading-none"
-                    style={`color: rgb(${VERDICT_META[v.key as 'KILLED'].cssVar})`}
-                  >
-                    {v.n}
-                  </span>
-                  <span class="font-mono text-[12px] uppercase tracking-[0.14em] text-on-surface-variant">
-                    {v.label}
-                  </span>
-                </span>
-                <span class="font-mono text-[11px] text-faint">{v.hint}</span>
-              </a>
-            ))
-          }
-        </div>
-
-        <p class="mt-3 font-mono text-[11px] text-faint">
-          <span class="tnum text-on-surface-variant">${atRisk.toLocaleString()}/mo</span>
-          in subscriptions across everything rated killed or wounded.
+        <p class="font-mono text-[13px] leading-relaxed text-on-surface-variant">
+          {apps.length.toLocaleString()} apps. One question each: can AI build you a replacement
+          today, or is it still worth paying for?
         </p>
       </div>
     </section>

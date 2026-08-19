@@ -1,0 +1,30 @@
+---
+/**
+ * The one answer badge used everywhere on the site.
+ * Solid fill + fixed min-width so columns of these line up.
+ */
+import { VERDICT_META, type Verdict } from '../data/apps';
+
+interface Props {
+  v: Verdict;
+  size?: 'sm' | 'md' | 'lg';
+}
+const { v, size = 'sm' } = Astro.props as Props;
+const m = VERDICT_META[v];
+
+const S = {
+  sm: 'min-w-[5.6rem] px-2 py-1 text-[9.5px]',
+  md: 'min-w-[6.4rem] px-2.5 py-1.5 text-[10.5px]',
+  lg: 'min-w-[7.5rem] px-3.5 py-2 text-[12.5px]',
+}[size];
+---
+
+<span
+  class:list={[
+    'inline-flex items-center justify-center whitespace-nowrap rounded-md font-mono font-bold tracking-[0.06em]',
+    S,
+  ]}
+  style={`background-color: rgb(${m.badgeVar}); color: rgb(${m.badgeInk})`}
+>
+  {m.label}
+</span>

@@ -1,11 +1,12 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import Verdict from '../../components/Verdict.astro';
 import SponsorRail from '../../components/SponsorRail.astro';
 import VoteButton from '../../components/VoteButton.tsx';
 import {
   VERDICT_META,
   COMPANY_META,
-  logoUrl,
+  logoUrl, logoFallbackUrl,
   slugify,
   type App,
 } from '../../data/apps';
@@ -51,7 +52,7 @@ const jsonLd = {
 ---
 
 <Layout
-  title={`${app.name} — ${app.verdict} · The Death of SaaS`}
+  title={`Can AI replace ${app.name}? — ${v.label} · The Death of SaaS`}
   description={app.tagline}
   image={`/og/${app.slug}.png`}
   jsonLd={jsonLd}
@@ -87,7 +88,8 @@ const jsonLd = {
                   alt={`${app.name} logo`}
                   loading="eager"
                   class="absolute inset-0 h-full w-full bg-card object-contain p-3"
-                  onerror="this.remove()"
+                  data-fallback={logoFallbackUrl(app.domain)}
+                    onerror="window.__logoFallback(this)"
                 />
               )
             }
@@ -110,13 +112,7 @@ const jsonLd = {
           </div>
         </div>
 
-        <span
-          class="inline-flex items-center gap-2 rounded-full border px-4 py-2 font-mono text-[12px] font-semibold"
-          style={`color: rgb(${v.cssVar}); border-color: rgb(${v.cssVar} / 0.35); background: rgb(${v.cssVar} / 0.1)`}
-        >
-          <span class="h-2 w-2 rounded-full" style={`background: rgb(${v.cssVar})`}></span>
-          {app.verdict}
-        </span>
+        <Verdict v={app.verdict} size="lg" />
       </header>
 
       <p class="mt-7 text-pretty font-display text-[24px] leading-snug text-on-surface">
@@ -308,18 +304,14 @@ const jsonLd = {
                           alt=""
                           loading="lazy"
                           class="absolute inset-0 h-full w-full bg-card object-contain p-1"
-                          onerror="this.remove()"
+                          data-fallback={logoFallbackUrl(r.domain)}
+                    onerror="window.__logoFallback(this)"
                         />
                       )}
                     </div>
                     <span class="truncate text-[14px] text-on-surface">{r.name}</span>
                   </div>
-                  <span
-                    class="shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold"
-                    style={`color: rgb(${VERDICT_META[r.verdict].cssVar}); border-color: rgb(${VERDICT_META[r.verdict].cssVar} / 0.35); background: rgb(${VERDICT_META[r.verdict].cssVar} / 0.1)`}
-                  >
-                    {r.verdict}
-                  </span>
+                  <Verdict v={r.verdict} />
                 </a>
               ))}
             </div>

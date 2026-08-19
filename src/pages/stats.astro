@@ -86,7 +86,7 @@ const mostVoted = [...apps].sort((a, b) => b.votes - a.votes).slice(0, 10);
                     class="font-mono text-[11px] font-semibold"
                     style={`color: rgb(${VERDICT_META[v].cssVar})`}
                   >
-                    {v}
+                    {VERDICT_META[v].label}
                   </span>
                   <span class="tnum font-display text-[24px] leading-none text-on-surface">
                     {list.length}

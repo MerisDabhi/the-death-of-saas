@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { logoUrl, VERDICT_META, type App, type Verdict } from '../data/apps';
+import { logoUrl, logoFallbackUrl, VERDICT_META, type App, type Verdict } from '../data/apps';
 import { castVote, votedSlugs } from '../lib/vote';
 
 type SortKey = 'votes' | 'price' | 'date' | 'name' | 'brutal';
@@ -312,11 +312,11 @@ export default function DeathList({
           const on = verdict === v;
           const color =
             v === 'KILLED'
-              ? 'var(--c-killed)'
+              ? 'var(--c-survived)'
               : v === 'WOUNDED'
                 ? 'var(--c-wounded)'
                 : v === 'SURVIVED'
-                  ? 'var(--c-survived)'
+                  ? 'var(--c-killed)'
                   : 'var(--c-on-surface)';
           return (
             <button
@@ -335,7 +335,7 @@ export default function DeathList({
                   style={{ backgroundColor: `rgb(${color})` }}
                 />
               )}
-              <span className="truncate">{v === 'ALL' ? 'All' : v}</span>
+              <span className="truncate">{v === 'ALL' ? 'All' : VERDICT_META[v].label}</span>
               <span className="tnum hidden opacity-50 min-[420px]:inline">{verdictCounts[v]}</span>
             </button>
           );
@@ -594,7 +594,15 @@ function Logo({ app, size = 34 }: { app: App; size?: number }) {
           loading="lazy"
           className="absolute inset-0 h-full w-full bg-card object-contain p-1.5"
           onError={(e) => {
-            e.currentTarget.style.display = 'none';
+            const img = e.currentTarget;
+            const next = logoFallbackUrl(app.domain);
+            // try the second provider once, then fall back to the letter chip
+            if (next && img.dataset.tried !== '1' && img.src !== next) {
+              img.dataset.tried = '1';
+              img.src = next;
+              return;
+            }
+            img.style.display = 'none';
           }}
         />
       )}
@@ -602,21 +610,20 @@ function Logo({ app, size = 34 }: { app: App; size?: number }) {
   );
 }
 
+/**
+ * Solid answer pill. Fixed min-width so the column reads as a straight edge
+ * down the list instead of ragged pills of three different lengths.
+ */
 function VerdictTag({ v, small }: { v: Verdict; small?: boolean }) {
   const m = VERDICT_META[v];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 font-mono font-semibold ${
-        small ? 'py-0.5 text-[9px]' : 'py-1 text-[10px]'
+      className={`inline-flex items-center justify-center whitespace-nowrap rounded-md font-mono font-bold tracking-[0.06em] ${
+        small ? 'min-w-[5.6rem] px-2 py-1 text-[9.5px]' : 'min-w-[6.4rem] px-2.5 py-1.5 text-[10.5px]'
       }`}
-      style={{
-        color: `rgb(${m.cssVar})`,
-        borderColor: `rgb(${m.cssVar} / 0.35)`,
-        backgroundColor: `rgb(${m.cssVar} / 0.1)`,
-      }}
+      style={{ backgroundColor: `rgb(${m.badgeVar})`, color: `rgb(${m.badgeInk})` }}
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: `rgb(${m.cssVar})` }} />
-      {v}
+      {m.label}
     </span>
   );
 }
@@ -629,7 +636,7 @@ function VoteBtn({ votes, voted, busy, onClick }: { votes: number; voted: boolea
       disabled={voted || busy}
       title={voted ? 'Voted' : 'Vote'}
       aria-label={voted ? 'Already voted' : 'Vote'}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[11px] transition-all ${
+      className={`inline-flex w-[4.1rem] shrink-0 items-center justify-center gap-1 rounded-lg border px-2 py-1 font-mono text-[11px] transition-all ${
         voted
           ? 'border-primary/50 bg-primary/10 text-primary'
           : 'border-hair text-faint hover:border-primary/50 hover:text-primary'
@@ -663,14 +670,33 @@ function PickBtn({ picked, onClick }: { picked: boolean; onClick: (e: React.Mous
   );
 }
 
+/** Entry-level paid plan, given its own column so the list is scannable by cost. */
+function Price({ price }: { price: number }) {
+  if (price === 0) {
+    return (
+      <span className="hidden shrink-0 text-right font-mono text-[11px] text-faint sm:block sm:w-[5.5rem]">
+        free
+      </span>
+    );
+  }
+  return (
+    <span className="hidden shrink-0 text-right sm:block sm:w-[5.5rem]">
+      <span className="tnum font-display text-[15px] leading-none text-on-surface">
+        ${price.toLocaleString()}
+      </span>
+      <span className="ml-0.5 font-mono text-[10px] text-faint">/mo</span>
+    </span>
+  );
+}
+
 function Row({ app, index, votes, voted, busy, onVote, picked, onPick }: ItemProps) {
   return (
     <a
       data-row
       href={`/app/${app.slug}`}
       className="card-i group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 no-underline
-        outline-none focus:border-primary/60 sm:grid-cols-[2rem_auto_minmax(0,1fr)_auto] sm:gap-4 sm:px-4
-        md:grid-cols-[2rem_auto_minmax(0,1fr)_minmax(0,1fr)_auto]"
+        outline-none focus:border-primary/60 sm:grid-cols-[2rem_auto_minmax(0,1fr)_auto_auto] sm:gap-4 sm:px-4
+        md:grid-cols-[2rem_auto_minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
     >
       <span className="tnum hidden font-mono text-[11px] text-faint sm:block">
         {String(index + 1).padStart(3, '0')}
@@ -679,9 +705,6 @@ function Row({ app, index, votes, voted, busy, onVote, picked, onPick }: ItemPro
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="truncate font-medium text-on-surface">{app.name}</span>
-          <span className="tnum hidden shrink-0 font-mono text-[11px] text-faint sm:inline">
-            {app.price === 0 ? 'free' : `$${app.price}/mo`}
-          </span>
         </div>
         <div className="mt-0.5 flex items-center gap-1.5 truncate font-mono text-[11px] text-faint">
           <span className="material-symbols-outlined text-[12px]" style={{ color: app.categoryColor }}>
@@ -699,6 +722,7 @@ function Row({ app, index, votes, voted, busy, onVote, picked, onPick }: ItemPro
           {app.threat}
         </div>
       </div>
+      <Price price={app.price} />
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <VerdictTag v={app.verdict} small />
         <span className="hidden sm:contents">
