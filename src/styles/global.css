@@ -49,6 +49,14 @@
   --c-wounded: 255 176 0; /* #FFB000 */
   --c-survived: 51 230 103; /* #33E667 */
 
+  /* chart series slots for /live. Validated as a set against the dark card
+     surface #131613: lightness band, chroma floor, all-pairs CVD separation
+     (worst ΔE 8.3 deutan), normal-vision ΔE 21.3, all >= 3:1 contrast.
+     Only ever used for identity — magnitude bars use slot 1 alone. */
+  --viz-1: 31 169 92; /* #1FA95C */
+  --viz-2: 91 141 239; /* #5B8DEF */
+  --viz-3: 210 98 159; /* #D2629F */
+
   --grain-opacity: 0;
   --glow-opacity: 0;
   color-scheme: dark;
@@ -94,6 +102,12 @@
   --c-badge-no-ink: 255 255 255;
   --c-wounded: 170 108 0;
   --c-survived: 0 132 58;
+
+  /* the same three hues re-stepped for the white card surface — a selected
+     dark/light pair, never an automatic flip. Worst all-pairs CVD ΔE 9.8. */
+  --viz-1: 0 132 58; /* #00843A */
+  --viz-2: 42 111 216; /* #2A6FD8 */
+  --viz-3: 196 71 138; /* #C4478A */
 
   --grain-opacity: 0;
   --glow-opacity: 0;

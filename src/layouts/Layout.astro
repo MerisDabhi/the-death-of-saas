@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import SiteTracker from '../components/SiteTracker.astro';
 
 interface Props {
   title?: string;
@@ -12,6 +13,8 @@ interface Props {
   jsonLd?: unknown;
   /** turn off the ambient hero glow on dense pages */
   glow?: boolean;
+  /** keep the page out of search results (also keep it out of the sitemap) */
+  noindex?: boolean;
 }
 const {
   title = 'The Death of SaaS — a live casualty list of tools losing to AI',
@@ -20,6 +23,7 @@ const {
   image = '/og.png',
   jsonLd,
   glow = true,
+  noindex = false,
 } = Astro.props;
 
 const site = Astro.site ?? new URL('http://localhost:4321');
@@ -37,6 +41,7 @@ const ogImage = new URL(image, site).href;
     <meta name="theme-color" content="#0B0D0B" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#FBFAF7" media="(prefers-color-scheme: light)" />
     <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <!-- Favicons. Google needs a square icon at a stable, crawlable URL and
          recommends multiples of 48px — no cache-busting query strings here. -->
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -116,6 +121,7 @@ const ogImage = new URL(image, site).href;
       <slot />
     </div>
     <Footer />
+    <SiteTracker />
     <script is:inline>
       (function () {
         var d = document.documentElement;

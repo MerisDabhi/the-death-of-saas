@@ -10,6 +10,7 @@ export default defineConfig({
   integrations: [
     react(),
     tailwind({ applyBaseStyles: false }),
-    sitemap({ filter: (page) => !page.includes('/og') }),
+    // /og/* are images, /live is a deliberately unlisted dashboard
+    sitemap({ filter: (page) => !page.includes('/og') && !page.includes('/live') }),
   ],
 });

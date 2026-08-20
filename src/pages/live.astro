@@ -1,0 +1,22 @@
+---
+/**
+ * /live — the public visitor dashboard.
+ *
+ * Deliberately unlinked: it is not in the header, the footer, the sitemap or
+ * robots.txt. You get here by typing the URL. Everything on it is real traffic
+ * from the `track` edge function, aggregated country-level only.
+ */
+import Layout from '../layouts/Layout.astro';
+import LiveDashboard from '../components/live/LiveDashboard';
+---
+
+<Layout
+  title="Live — who's on The Death of SaaS right now"
+  description="Real-time, country-level visitor stats for The Death of SaaS."
+  glow={false}
+  noindex
+>
+  <main class="mx-auto w-full max-w-content px-margin-mobile py-8 sm:px-margin-desktop sm:py-10">
+    <LiveDashboard client:only="react" />
+  </main>
+</Layout>

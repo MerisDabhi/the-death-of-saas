@@ -1,0 +1,114 @@
+---
+/**
+ * First-party page-view beacon feeding the /live dashboard.
+ *
+ * What leaves the browser: a random per-tab uuid, the path, and coarse
+ * environment facts (device class, browser, os, language, screen bucket,
+ * timezone, referrer host). No cookies, no persistent id, no cross-site
+ * anything. The edge function turns the request IP into a country code and
+ * throws the IP away — see supabase/functions/track.
+ *
+ * Honours Do Not Track / Global Privacy Control: those visitors are never
+ * counted at all.
+ */
+const base = import.meta.env.PUBLIC_SUPABASE_URL as string | undefined;
+const endpoint = base ? `${base.replace(/\/$/, '')}/functions/v1/track` : null;
+---
+
+{
+  endpoint && (
+    <script is:inline define:vars={{ endpoint }}>
+      (function () {
+        try {
+          var nav = window.navigator;
+          if (
+            nav.doNotTrack === '1' ||
+            window.doNotTrack === '1' ||
+            nav.msDoNotTrack === '1' ||
+            nav.globalPrivacyControl === true ||
+            nav.webdriver
+          )
+            return;
+          if (location.hostname === 'localhost' && !location.search.includes('track=1')) return;
+
+          var SID = 'tdos_live_sid';
+          var sid = sessionStorage.getItem(SID);
+          if (!sid) {
+            sid = crypto.randomUUID();
+            sessionStorage.setItem(SID, sid);
+          }
+
+          var ua = nav.userAgent;
+          function match(pairs) {
+            for (var i = 0; i < pairs.length; i++) if (pairs[i][1].test(ua)) return pairs[i][0];
+            return 'Other';
+          }
+          var browser = match([
+            ['Edge', /Edg\//],
+            ['Opera', /OPR\/|Opera/],
+            ['Samsung', /SamsungBrowser/],
+            ['Firefox', /Firefox\//],
+            ['Chrome', /Chrome\/|CriOS/],
+            ['Safari', /Safari\//],
+          ]);
+          var os = match([
+            ['Windows', /Windows NT/],
+            ['Android', /Android/],
+            ['iOS', /iPhone|iPad|iPod/],
+            ['macOS', /Mac OS X/],
+            ['ChromeOS', /CrOS/],
+            ['Linux', /Linux/],
+          ]);
+          var device = /iPad|Tablet/.test(ua)
+            ? 'tablet'
+            : /Mobi|Android|iPhone/.test(ua)
+              ? 'mobile'
+              : 'desktop';
+
+          var body = {
+            sid: sid,
+            path: location.pathname.replace(/(.)\/$/, '$1'),
+            device: device,
+            browser: browser,
+            os: os,
+            lang: nav.language || '',
+            screen: window.screen ? screen.width + 'x' + screen.height : '',
+            tz: (Intl.DateTimeFormat().resolvedOptions() || {}).timeZone || '',
+            ref: (function () {
+              try {
+                var h = document.referrer ? new URL(document.referrer).hostname : '';
+                return h === location.hostname ? '' : h.replace(/^www\./, '');
+              } catch (e) {
+                return '';
+              }
+            })(),
+          };
+
+          function send(type) {
+            body.type = type;
+            try {
+              fetch(endpoint, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(body),
+                keepalive: true,
+                credentials: 'omit',
+                mode: 'cors',
+              }).catch(function () {});
+            } catch (e) {}
+          }
+
+          send('view');
+
+          // Heartbeat so "on the site right now" reflects people still reading,
+          // not just people who just landed. Paused while the tab is hidden.
+          setInterval(function () {
+            if (document.visibilityState === 'visible') send('ping');
+          }, 30000);
+        } catch (e) {
+          /* analytics must never break the page */
+        }
+      })();
+    </script>
+  )
+}
