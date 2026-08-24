@@ -2,7 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import Verdict from '../components/Verdict.astro';
 import PageHero from '../components/PageHero.astro';
-import { timelineBuckets, VERDICT_META, COMPANY_META, logoUrl, logoFallbackUrl } from '../data/apps';
+import { timelineBuckets, VERDICT_META, COMPANY_META, logoUrl, logoFallbackChain } from '../data/apps';
 import { getApps } from '../lib/db';
 
 const apps = await getApps();
@@ -194,7 +194,7 @@ const chartData = [...buckets].reverse().map((b) => {
                           alt=""
                           loading="lazy"
                           class="absolute inset-0 h-full w-full bg-card object-contain p-1"
-                          data-fallback={logoFallbackUrl(a.domain)}
+                          data-fallback={logoFallbackChain(a.domain)}
                     onerror="window.__logoFallback(this)"
                         />
                       )}

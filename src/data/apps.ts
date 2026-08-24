@@ -135,6 +135,33 @@ export function logoFallbackUrl(domain?: string | null): string | null {
   return `https://www.google.com/s2/favicons?sz=128&domain=${host}`;
 }
 
+/**
+ * Ordered favicon sources: DuckDuckGo → Google → icon.horse.
+ * DuckDuckGo and Google both 404 for a meaningful tail of real tools
+ * (TickTick, Heap, Tome, Phind, …); icon.horse resolves that tail, so with
+ * all three chained every tracked tool ends up with a real logo instead of
+ * the bare letter chip.
+ */
+export function logoSources(domain?: string | null): string[] {
+  const host = logoHost(domain);
+  if (!host) return [];
+  return [
+    `https://icons.duckduckgo.com/ip3/${host}.ico`,
+    `https://www.google.com/s2/favicons?sz=128&domain=${host}`,
+    `https://icon.horse/icon/${host}`,
+  ];
+}
+
+/**
+ * The fallback chain (everything after the primary `logoUrl`) as a single
+ * pipe-delimited string for the `data-fallback` attribute. `window.__logoFallback`
+ * walks it in order before giving up and showing the letter chip.
+ */
+export function logoFallbackChain(domain?: string | null): string | null {
+  const rest = logoSources(domain).slice(1);
+  return rest.length ? rest.join('|') : null;
+}
+
 export const VERDICT_META: Record<
   Verdict,
   {

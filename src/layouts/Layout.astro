@@ -70,10 +70,13 @@ const ogImage = new URL(image, site).href;
          second provider before giving up and showing the letter chip -->
     <script is:inline>
       window.__logoFallback = function (img) {
-        var next = img.getAttribute('data-fallback');
-        if (next && !img.hasAttribute('data-tried')) {
-          img.setAttribute('data-tried', '1');
-          img.src = next;
+        var chain = (img.getAttribute('data-fallback') || '')
+          .split('|')
+          .filter(Boolean);
+        var i = parseInt(img.getAttribute('data-fbi') || '0', 10);
+        if (i < chain.length) {
+          img.setAttribute('data-fbi', String(i + 1));
+          img.src = chain[i];
           return;
         }
         img.remove();

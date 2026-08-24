@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { logoUrl, logoFallbackUrl, VERDICT_META, type App, type Verdict } from '../data/apps';
+import { logoUrl, logoFallbackChain, VERDICT_META, type App, type Verdict } from '../data/apps';
 import { castVote, votedSlugs } from '../lib/vote';
 
 type SortKey = 'votes' | 'price' | 'date' | 'name' | 'brutal';
@@ -593,13 +593,15 @@ function Logo({ app, size = 34 }: { app: App; size?: number }) {
           alt=""
           loading="lazy"
           className="absolute inset-0 h-full w-full bg-card object-contain p-1.5"
+          data-fallback={logoFallbackChain(app.domain) ?? undefined}
           onError={(e) => {
             const img = e.currentTarget;
-            const next = logoFallbackUrl(app.domain);
-            // try the second provider once, then fall back to the letter chip
-            if (next && img.dataset.tried !== '1' && img.src !== next) {
-              img.dataset.tried = '1';
-              img.src = next;
+            const chain = (img.dataset.fallback || '').split('|').filter(Boolean);
+            const i = Number(img.dataset.fbi || '0');
+            // walk the fallback providers in order, then show the letter chip
+            if (i < chain.length) {
+              img.dataset.fbi = String(i + 1);
+              img.src = chain[i];
               return;
             }
             img.style.display = 'none';

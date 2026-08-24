@@ -1,5 +1,5 @@
 ---
-import { VERDICT_META, logoUrl, logoFallbackUrl, type App } from '../data/apps';
+import { VERDICT_META, logoUrl, logoFallbackChain, type App } from '../data/apps';
 import Verdict from './Verdict.astro';
 interface Props { app: App; showTagline?: boolean }
 const { app, showTagline = true } = Astro.props as Props;
@@ -22,7 +22,7 @@ const logo = logoUrl(app.domain);
               alt=""
               loading="lazy"
               class="absolute inset-0 h-full w-full bg-card object-contain p-1.5"
-              data-fallback={logoFallbackUrl(app.domain)}
+              data-fallback={logoFallbackChain(app.domain)}
               onerror="window.__logoFallback(this)"
             />
           )

@@ -6,7 +6,7 @@ import VoteButton from '../../components/VoteButton.tsx';
 import {
   VERDICT_META,
   COMPANY_META,
-  logoUrl, logoFallbackUrl,
+  logoUrl, logoFallbackChain, logoHost,
   slugify,
   type App,
 } from '../../data/apps';
@@ -88,7 +88,7 @@ const jsonLd = {
                   alt={`${app.name} logo`}
                   loading="eager"
                   class="absolute inset-0 h-full w-full bg-card object-contain p-3"
-                  data-fallback={logoFallbackUrl(app.domain)}
+                  data-fallback={logoFallbackChain(app.domain)}
                     onerror="window.__logoFallback(this)"
                 />
               )
@@ -212,28 +212,47 @@ const jsonLd = {
         </div>
         <div class="mt-4 grid gap-2 sm:grid-cols-2">
           {
-            app.alternatives.map((alt) => (
-              <a
-                href={alt.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="card-i group flex flex-col gap-1.5 p-4 no-underline"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-medium text-on-surface">{alt.name}</span>
-                  {alt.free && (
-                    <span class="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-primary">
-                      free
-                    </span>
-                  )}
-                </div>
-                <p class="text-[13px] leading-relaxed text-on-surface-variant">{alt.note}</p>
-                <span class="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-faint">
-                  {new URL(alt.url).hostname.replace('www.', '')}
-                  <span class="material-symbols-outlined text-[12px]">open_in_new</span>
-                </span>
-              </a>
-            ))
+            app.alternatives.map((alt) => {
+              const altHost = logoHost(alt.url);
+              const altLogo = logoUrl(alt.url);
+              return (
+                <a
+                  href={alt.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="card-i group flex flex-col gap-1.5 p-4 no-underline"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex min-w-0 items-center gap-2.5">
+                      <div class="relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-md border border-hair bg-card text-[10px] font-semibold text-white/70">
+                        {alt.name[0]?.toUpperCase()}
+                        {altLogo && (
+                          <img
+                            src={altLogo}
+                            alt=""
+                            loading="lazy"
+                            class="absolute inset-0 h-full w-full bg-card object-contain p-1"
+                            data-fallback={logoFallbackChain(alt.url)}
+                            onerror="window.__logoFallback(this)"
+                          />
+                        )}
+                      </div>
+                      <span class="truncate font-medium text-on-surface">{alt.name}</span>
+                    </div>
+                    {alt.free && (
+                      <span class="shrink-0 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-primary">
+                        free
+                      </span>
+                    )}
+                  </div>
+                  <p class="text-[13px] leading-relaxed text-on-surface-variant">{alt.note}</p>
+                  <span class="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-faint">
+                    {altHost}
+                    <span class="material-symbols-outlined text-[12px]">open_in_new</span>
+                  </span>
+                </a>
+              );
+            })
           }
         </div>
         {
@@ -304,7 +323,7 @@ const jsonLd = {
                           alt=""
                           loading="lazy"
                           class="absolute inset-0 h-full w-full bg-card object-contain p-1"
-                          data-fallback={logoFallbackUrl(r.domain)}
+                          data-fallback={logoFallbackChain(r.domain)}
                     onerror="window.__logoFallback(this)"
                         />
                       )}

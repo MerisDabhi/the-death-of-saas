@@ -1,7 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
-import { categoryStats, slugify, logoUrl, logoFallbackUrl, COMPANY_META } from '../data/apps';
+import { categoryStats, slugify, logoUrl, logoFallbackChain, COMPANY_META } from '../data/apps';
 import { getApps } from '../lib/db';
 
 const apps = await getApps();
@@ -78,7 +78,7 @@ const monthOf = (d: string) => MONTHS[Number(d.slice(5, 7)) - 1] ?? '';
                           alt=""
                           loading="lazy"
                           class="absolute inset-0 h-full w-full bg-card object-contain p-1.5"
-                          data-fallback={logoFallbackUrl(a.domain)}
+                          data-fallback={logoFallbackChain(a.domain)}
                           onerror="window.__logoFallback(this)"
                         />
                       )}

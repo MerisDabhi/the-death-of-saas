@@ -1,12 +1,102 @@
-import { useEffect, useMemo, useState } from 'react';
-import { logoUrl, logoFallbackUrl, VERDICT_META, type App } from '../data/apps';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { logoUrl, logoFallbackChain, VERDICT_META, type App } from '../data/apps';
 
 const MAX = 4;
+
+/** Small square logo with the DuckDuckGo → Google → icon.horse fallback chain. */
+function CompareLogo({ app, size = 28 }: { app: App; size?: number }) {
+  const url = logoUrl(app.domain);
+  return (
+    <span
+      className="relative grid shrink-0 place-items-center overflow-hidden rounded-md border border-hair text-[11px] font-semibold text-white/80"
+      style={{ width: size, height: size, backgroundColor: app.logoBg }}
+    >
+      {app.initial}
+      {url && (
+        <img
+          src={url}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 h-full w-full bg-card object-contain p-1"
+          data-fallback={logoFallbackChain(app.domain) ?? undefined}
+          onError={(e) => {
+            const img = e.currentTarget;
+            const chain = (img.dataset.fallback || '').split('|').filter(Boolean);
+            const i = Number(img.dataset.fbi || '0');
+            if (i < chain.length) {
+              img.dataset.fbi = String(i + 1);
+              img.src = chain[i];
+              return;
+            }
+            img.style.display = 'none';
+          }}
+        />
+      )}
+    </span>
+  );
+}
+
+// Hand-picked marquee fights — the head-to-heads people actually come to see.
+// AI-vs-AI first; only rendered when both slugs exist in the dataset.
+const MARQUEE: [string, string][] = [
+  ['claude', 'openai-codex'],
+  ['cursor', 'windsurf'],
+  ['chatgpt', 'claude'],
+  ['grok', 'deepseek'],
+  ['claude-code', 'devin'],
+  ['perplexity', 'chatgpt'],
+  ['grok', 'qwen'],
+  ['suno', 'udio'],
+  ['midjourney', 'chatgpt'],
+  ['google-gemini', 'chatgpt'],
+];
 
 export default function CompareTool({ apps }: { apps: App[] }) {
   const [slugs, setSlugs] = useState<string[]>([]);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const focusPicker = () => {
+    setOpen(true);
+    inputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    inputRef.current?.focus();
+  };
+
+  async function copyLink() {
+    const url = window.location.href;
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        ok = true;
+      }
+    } catch {
+      /* falls through to the execCommand fallback below */
+    }
+    if (!ok) {
+      // Fallback for insecure contexts / older browsers where the async
+      // Clipboard API is unavailable or blocked.
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    }
+  }
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
@@ -48,25 +138,46 @@ export default function CompareTool({ apps }: { apps: App[] }) {
 
   // What the reader should actually do with each pick.
   const ADVICE: Record<App['verdict'], { verb: string; tone: string }> = {
-    KILLED: { verb: 'cancel it', tone: 'var(--c-badge-yes)' },
+    KILLED: { verb: 'worth it', tone: 'var(--c-badge-yes)' },
     WOUNDED: { verb: 'downgrade', tone: 'var(--c-badge-kinda)' },
     SURVIVED: { verb: 'keep paying', tone: 'var(--c-badge-no)' },
   };
 
-  // Head-to-heads worth clicking: same category, opposite verdicts.
+  // Head-to-heads worth clicking: curated AI-vs-AI fights first, then the
+  // classic "same category, one got replaced, one held the line" contrasts.
   const matchups = useMemo(() => {
+    const bySlug = new Map(apps.map((a) => [a.slug, a]));
+    const seen = new Set<string>();
+    const key = (a: App, b: App) => [a.slug, b.slug].sort().join('|');
+    const out: { a: App; b: App; tag: string }[] = [];
+
+    for (const [x, y] of MARQUEE) {
+      const a = bySlug.get(x);
+      const b = bySlug.get(y);
+      if (a && b && !seen.has(key(a, b))) {
+        seen.add(key(a, b));
+        out.push({ a, b, tag: 'AI vs AI' });
+      }
+    }
+
     const byCat = new Map<string, App[]>();
     for (const a of apps) {
       if (!byCat.has(a.category)) byCat.set(a.category, []);
       byCat.get(a.category)!.push(a);
     }
-    const out: { a: App; b: App }[] = [];
-    for (const [, list] of byCat) {
+    const auto: { a: App; b: App; tag: string }[] = [];
+    for (const [cat, list] of byCat) {
       const dead = list.filter((x) => x.verdict === 'KILLED').sort((x, y) => y.price - x.price)[0];
       const alive = list.filter((x) => x.verdict === 'SURVIVED').sort((x, y) => y.price - x.price)[0];
-      if (dead && alive) out.push({ a: dead, b: alive });
+      if (dead && alive && !seen.has(key(dead, alive))) auto.push({ a: dead, b: alive, tag: cat });
     }
-    return out.sort((x, y) => y.a.price + y.b.price - (x.a.price + x.b.price)).slice(0, 5);
+    auto.sort((x, y) => y.a.price + y.b.price - (x.a.price + x.b.price));
+    for (const m of auto) {
+      if (out.length >= 12) break;
+      seen.add(key(m.a, m.b));
+      out.push(m);
+    }
+    return out;
   }, [apps]);
 
   const ROWS: { label: string; render: (a: App) => any }[] = [
@@ -159,6 +270,7 @@ export default function CompareTool({ apps }: { apps: App[] }) {
           add
         </span>
         <input
+          ref={inputRef}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -180,12 +292,7 @@ export default function CompareTool({ apps }: { apps: App[] }) {
                   onClick={() => add(a.slug)}
                   className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-surface-container"
                 >
-                  <span
-                    className="grid h-6 w-6 shrink-0 place-items-center rounded border border-hair text-[10px] font-semibold text-white/80"
-                    style={{ backgroundColor: a.logoBg }}
-                  >
-                    {a.initial}
-                  </span>
+                  <CompareLogo app={a} size={24} />
                   <span className="flex-1 truncate text-[13.5px] text-on-surface">{a.name}</span>
                   <span className="font-mono text-[11px] text-faint">{a.category}</span>
                 </button>
@@ -207,72 +314,148 @@ export default function CompareTool({ apps }: { apps: App[] }) {
 
           {/* pre-built head-to-heads: the page is never a blank box */}
           <ul className="mx-auto mt-6 flex max-w-2xl list-none flex-col gap-2 p-0">
-            {matchups.map(({ a, b }) => (
-              <li key={a.slug + b.slug}>
-                <button
-                  onClick={() => setSlugs([a.slug, b.slug])}
-                  className="card-i group flex w-full items-center gap-3 px-4 py-3 text-left"
-                >
-                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-on-surface">
-                    {a.name}
-                  </span>
-                  <span className="shrink-0 font-display text-[13px] italic text-faint">vs</span>
-                  <span className="min-w-0 flex-1 truncate text-right text-[13.5px] font-medium text-on-surface sm:text-left">
-                    {b.name}
-                  </span>
-                  <span className="hidden shrink-0 font-mono text-[10.5px] text-faint sm:block">
-                    {a.category}
-                  </span>
-                  <span className="material-symbols-outlined shrink-0 text-[16px] text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-primary">
-                    arrow_forward
-                  </span>
-                </button>
-              </li>
-            ))}
+            {matchups.map(({ a, b, tag }) => {
+              const marquee = tag === 'AI vs AI';
+              return (
+                <li key={a.slug + b.slug}>
+                  <button
+                    onClick={() => setSlugs([a.slug, b.slug])}
+                    className="card-i group flex w-full items-center gap-3 px-4 py-3 text-left"
+                  >
+                    <CompareLogo app={a} size={24} />
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-on-surface">
+                      {a.name}
+                    </span>
+                    <span className="shrink-0 font-display text-[13px] italic text-faint">vs</span>
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-on-surface">
+                      {b.name}
+                    </span>
+                    <CompareLogo app={b} size={24} />
+                    <span
+                      className={`hidden shrink-0 rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] sm:block ${
+                        marquee
+                          ? 'border border-primary/40 bg-primary/10 text-primary'
+                          : 'text-faint'
+                      }`}
+                    >
+                      {tag}
+                    </span>
+                    <span className="material-symbols-outlined shrink-0 text-[16px] text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-primary">
+                      arrow_forward
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : (
         <>
-          {/* scoreboard — the answer, before the spec table */}
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {/* scoreboard — the answer, before the spec table.
+              Columns scale to the number of cards so they sit on one line. */}
+          <div
+            className={`grid gap-3 grid-cols-1 sm:grid-cols-2 ${
+              picked.length + (picked.length < MAX ? 1 : 0) >= 4
+                ? 'md:grid-cols-4'
+                : picked.length + (picked.length < MAX ? 1 : 0) === 3
+                  ? 'md:grid-cols-3'
+                  : 'md:grid-cols-2'
+            }`}
+          >
             {picked.map((a) => {
               const m = VERDICT_META[a.verdict];
               const ad = ADVICE[a.verdict];
               return (
                 <div
                   key={a.slug}
-                  className="relative overflow-hidden rounded-xl border border-hair bg-card p-4"
+                  className="relative flex flex-col rounded-xl border p-3.5"
+                  style={{
+                    borderColor: `rgb(${m.badgeVar} / 0.45)`,
+                    background: `rgb(${m.badgeVar} / 0.07)`,
+                  }}
                 >
-                  <span
-                    className="absolute inset-x-0 top-0 h-1"
-                    style={{ background: `rgb(${m.badgeVar})` }}
-                  />
-                  <div className="flex items-center justify-between gap-2">
+                  {/* logo + name + price */}
+                  <div className="flex items-start justify-between gap-2">
                     <a
                       href={`/app/${a.slug}`}
-                      className="truncate text-[14px] font-medium text-on-surface no-underline hover:text-primary"
+                      className="flex min-w-0 items-center gap-2 no-underline"
                     >
-                      {a.name}
+                      <CompareLogo app={a} size={26} />
+                      <span className="truncate text-[13.5px] font-semibold text-on-surface">
+                        {a.name}
+                      </span>
                     </a>
-                    <span className="tnum shrink-0 font-mono text-[12px] text-faint">
-                      {a.price === 0 ? 'free' : `$${a.price}`}
+                    <span className="tnum shrink-0 font-mono text-[11.5px] text-faint">
+                      {a.price === 0 ? 'free' : `$${a.price}/mo`}
                     </span>
                   </div>
-                  <span
-                    className="mt-2.5 inline-flex min-w-[6.4rem] items-center justify-center rounded-md px-2.5 py-1.5 font-mono text-[10.5px] font-bold tracking-[0.06em]"
-                    style={{ backgroundColor: `rgb(${m.badgeVar})`, color: `rgb(${m.badgeInk})` }}
-                  >
-                    {m.label}
-                  </span>
+
+                  {/* verdict + advice, then tagline */}
+                  <div className="mt-3 flex flex-wrap items-start gap-x-3 gap-y-2.5">
+                    <div className="flex shrink-0 flex-col items-start gap-1">
+                      <span
+                        className="inline-flex items-center justify-center rounded-md px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.06em]"
+                        style={{ backgroundColor: `rgb(${m.badgeVar})`, color: `rgb(${m.badgeInk})` }}
+                      >
+                        {m.label}
+                      </span>
+                      <span
+                        className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em]"
+                        style={{ color: `rgb(${ad.tone})` }}
+                      >
+                        → {ad.verb}
+                      </span>
+                    </div>
+                    <p className="min-w-[8rem] flex-1 text-[12.5px] leading-relaxed text-on-surface-variant">
+                      {a.tagline}
+                    </p>
+                  </div>
+
+                  {/* actions */}
                   <div
-                    className="mt-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em]"
-                    style={{ color: `rgb(${ad.tone})` }}
+                    className="mt-3.5 flex items-center justify-between gap-2 border-t pt-2.5"
+                    style={{ borderColor: `rgb(${m.badgeVar} / 0.25)` }}
                   >
-                    → {ad.verb}
+                    {a.domain ? (
+                      <a
+                        href={`https://${a.domain}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-primary no-underline hover:underline"
+                      >
+                        Visit website
+                        <span className="material-symbols-outlined text-[12px]">open_in_new</span>
+                      </a>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      onClick={() => setSlugs((s) => s.filter((x) => x !== a.slug))}
+                      className="inline-flex items-center gap-1 text-[11.5px] text-faint transition-colors hover:text-killed"
+                    >
+                      <span className="material-symbols-outlined text-[12px]">delete</span>
+                      Remove
+                    </button>
                   </div>
                 </div>
               );
             })}
+
+            {picked.length < MAX && (
+              <button
+                onClick={focusPicker}
+                className="group flex min-h-[8.5rem] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-hair p-3.5 text-center transition-colors hover:border-primary/50 hover:bg-surface-container/40"
+              >
+                <span className="grid h-8 w-8 place-items-center rounded-full border border-hair text-faint transition-colors group-hover:border-primary/50 group-hover:text-primary">
+                  <span className="material-symbols-outlined text-[18px]">add</span>
+                </span>
+                <span className="font-mono text-[11px] leading-snug text-faint group-hover:text-on-surface">
+                  Add another tool
+                  <br />
+                  to compare
+                </span>
+              </button>
+            )}
           </div>
 
           {/* the receipt */}
@@ -313,29 +496,7 @@ export default function CompareTool({ apps }: { apps: App[] }) {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <a href={`/app/${a.slug}`} className="flex min-w-0 items-center gap-2 no-underline">
-                          <span
-                            className="relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded border border-hair text-[10px] font-semibold text-white/80"
-                            style={{ backgroundColor: a.logoBg }}
-                          >
-                            {a.initial}
-                            {logoUrl(a.domain) && (
-                              <img
-                                src={logoUrl(a.domain)!}
-                                alt=""
-                                className="absolute inset-0 h-full w-full bg-card object-contain p-1"
-                                onError={(e) => {
-                                  const img = e.currentTarget;
-                                  const next = logoFallbackUrl(a.domain);
-                                  if (next && img.dataset.tried !== '1' && img.src !== next) {
-                                    img.dataset.tried = '1';
-                                    img.src = next;
-                                    return;
-                                  }
-                                  img.style.display = 'none';
-                                }}
-                              />
-                            )}
-                          </span>
+                          <CompareLogo app={a} size={28} />
                           <span className="truncate font-medium text-on-surface">{a.name}</span>
                         </a>
                         <button
@@ -371,12 +532,11 @@ export default function CompareTool({ apps }: { apps: App[] }) {
             <button onClick={() => setSlugs([])} className="btn-ghost !text-[13px]">
               Clear comparison
             </button>
-            <button
-              onClick={() => navigator.clipboard?.writeText(window.location.href)}
-              className="btn-ghost !text-[13px]"
-            >
-              <span className="material-symbols-outlined text-[15px]">link</span>
-              Copy shareable link
+            <button onClick={copyLink} className="btn-ghost !text-[13px]">
+              <span className="material-symbols-outlined text-[15px]">
+                {copied ? 'check' : 'link'}
+              </span>
+              {copied ? 'Link copied!' : 'Copy shareable link'}
             </button>
           </div>
         </>

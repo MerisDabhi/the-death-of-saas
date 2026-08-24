@@ -6,3 +6,4 @@ dist/
 .env
 .env.production
 .cache/
+.tmpcount/
