@@ -1,0 +1,33 @@
+---
+// Page body flanked by the two sponsor rails.
+//
+// Wraps a page's main content instead of living in Layout.astro, because the
+// full-bleed heroes have to keep spanning the window — only the content below
+// them shares the row with the rails.
+//
+// Below 1400px the rails hide themselves and this collapses to a single
+// centred column, so it is safe to wrap anything.
+interface Props {
+  /** Matches the padding the un-railed pages used, so nothing shifts. */
+  class?: string;
+  /** Content width. Pages that were narrower than max-w-content keep their own. */
+  inner?: string;
+}
+import SponsorRail from './SponsorRail.astro';
+
+const { class: extra = '', inner = 'max-w-content' } = Astro.props as Props;
+---
+
+<div
+  class:list={[
+    'mx-auto grid w-full max-w-[1600px] grid-cols-1 items-start gap-8 px-margin-mobile md:px-margin-desktop',
+    'min-[1400px]:grid-cols-[11rem_minmax(0,1fr)_11rem]',
+    extra,
+  ]}
+>
+  <SponsorRail side="left" />
+  <div class:list={['mx-auto w-full min-w-0', inner]}>
+    <slot />
+  </div>
+  <SponsorRail side="right" />
+</div>

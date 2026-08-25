@@ -12,6 +12,7 @@ import {
   type App,
 } from '../../data/apps';
 import { getApps } from '../../lib/db';
+import RailFrame from "../../components/RailFrame.astro";
 
 export async function getStaticPaths() {
   const apps = await getApps();
@@ -69,7 +70,7 @@ const others = CATEGORIES.map((c) => c.name).filter((n) => n !== name);
       </div>
     </PageHero>
 
-    <div class="mx-auto max-w-content px-margin-mobile py-12 md:px-margin-desktop">
+    <RailFrame class="py-12">
       <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div class="min-w-0">
           <h2 class="label">most-voted in {name}</h2>
@@ -159,6 +160,6 @@ const others = CATEGORIES.map((c) => c.name).filter((n) => n !== name);
           </section>
         </aside>
       </div>
-    </div>
+    </RailFrame>
   </main>
 </Layout>

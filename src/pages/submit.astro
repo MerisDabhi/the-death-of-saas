@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
 import { CATEGORIES, COMPANIES } from '../data/apps';
+import RailFrame from "../components/RailFrame.astro";
 ---
 
 <Layout
@@ -16,7 +17,7 @@ import { CATEGORIES, COMPANIES } from '../data/apps';
       lede="Spotted a tool a native AI feature just made pointless? Or think a verdict here is wrong? Same form for both. Every submission is reviewed before anything goes live."
     />
 
-    <div class="mx-auto max-w-2xl px-margin-mobile py-12 md:px-margin-desktop">
+    <RailFrame class="py-12" inner="max-w-2xl">
       <form id="submit-form" class="flex flex-col gap-5">
         <label class="flex flex-col gap-2">
           <span class="label">Tool name *</span>
@@ -128,7 +129,7 @@ import { CATEGORIES, COMPANIES } from '../data/apps';
           </li>
         </ul>
       </div>
-    </div>
+    </RailFrame>
 
     <script>
       import { supabase } from '../lib/supabase';

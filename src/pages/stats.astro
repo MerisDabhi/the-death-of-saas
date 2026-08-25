@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
+import RailFrame from '../components/RailFrame.astro';
 import {
   categoryStats,
   companyStats,
@@ -62,7 +63,8 @@ const mostVoted = [...apps].sort((a, b) => b.votes - a.votes).slice(0, 10);
       </div>
     </PageHero>
 
-    <div class="mx-auto flex max-w-content flex-col gap-14 px-margin-mobile py-12 md:px-margin-desktop">
+    <RailFrame class="py-12">
+      <div class="flex flex-col gap-14">
       <!-- verdict split -->
       <section>
         <h2 class="font-display text-[28px] leading-none text-on-surface">Verdict split</h2>
@@ -275,6 +277,7 @@ const mostVoted = [...apps].sort((a, b) => b.votes - a.votes).slice(0, 10);
           </div>
         </div>
       </section>
-    </div>
+      </div>
+    </RailFrame>
   </main>
 </Layout>

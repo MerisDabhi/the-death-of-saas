@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
 import CompareTool from '../components/CompareTool.tsx';
+import RailFrame from '../components/RailFrame.astro';
 import { getApps } from '../lib/db';
 
 const apps = await getApps();
@@ -51,7 +52,7 @@ const pairs = [
       lede="Pick up to four tools and see the verdicts, the real annual cost, what absorbed each one, and which replacements have a usable free tier."
     />
 
-    <div class="mx-auto max-w-content px-margin-mobile py-10 md:px-margin-desktop">
+    <RailFrame class="py-10">
       <CompareTool apps={slim} client:load />
 
       <div class="mt-14">
@@ -68,6 +69,6 @@ const pairs = [
           }
         </div>
       </div>
-    </div>
+    </RailFrame>
   </main>
 </Layout>

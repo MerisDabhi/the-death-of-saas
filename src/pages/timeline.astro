@@ -4,6 +4,7 @@ import Verdict from '../components/Verdict.astro';
 import PageHero from '../components/PageHero.astro';
 import { timelineBuckets, VERDICT_META, COMPANY_META, logoUrl, logoFallbackChain } from '../data/apps';
 import { getApps } from '../lib/db';
+import RailFrame from "../components/RailFrame.astro";
 
 const apps = await getApps();
 const buckets = timelineBuckets(apps);
@@ -160,7 +161,7 @@ const chartData = [...buckets].reverse().map((b) => {
 
     </PageHero>
 
-    <div class="mx-auto max-w-4xl px-margin-mobile py-12 md:px-margin-desktop">
+    <RailFrame class="py-12" inner="max-w-4xl">
       <ol class="relative border-l border-hair pl-6">
         {
           buckets.map((b) => (
@@ -221,6 +222,6 @@ const chartData = [...buckets].reverse().map((b) => {
           ))
         }
       </ol>
-    </div>
+    </RailFrame>
   </main>
 </Layout>

@@ -87,8 +87,11 @@ export default function SponsorRailIsland({
 
   return (
     <aside
+      // 1400px, not Tailwind's 2xl (1536px): a 1440/1512 laptop at 100% zoom
+      // sits just under 2xl, which hid the rails on the most common desktop
+      // width there is. Below 1400 there is no honest room beside the content.
       className={[
-        'hidden 2xl:flex flex-col gap-3 w-44 shrink-0 sticky top-24 self-start',
+        'hidden min-[1400px]:flex flex-col gap-3 w-44 shrink-0 sticky top-24 self-start',
         side === 'left' ? 'items-end' : 'items-start',
       ].join(' ')}
       aria-label={`${side} sponsor rail`}

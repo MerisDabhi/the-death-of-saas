@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
 import { categoryStats, slugify, logoUrl, logoFallbackChain, COMPANY_META } from '../data/apps';
 import { getApps } from '../lib/db';
+import RailFrame from "../components/RailFrame.astro";
 
 const apps = await getApps();
 const killed = apps
@@ -37,7 +38,7 @@ const monthOf = (d: string) => MONTHS[Number(d.slice(5, 7)) - 1] ?? '';
       accent="rgb(var(--c-killed))"
     />
 
-    <div class="mx-auto max-w-content px-margin-mobile pb-20 pt-4 md:px-margin-desktop">
+    <RailFrame class="pb-20 pt-4">
       <!-- ============================================ chronological roll -->
       {
         roll.map(({ year, rows, spend }) => (
@@ -140,6 +141,6 @@ const monthOf = (d: string) => MONTHS[Number(d.slice(5, 7)) - 1] ?? '';
           Nominate a casualty →
         </a>
       </p>
-    </div>
+    </RailFrame>
   </main>
 </Layout>

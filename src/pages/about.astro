@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
 import { VERDICT_META } from '../data/apps';
 import { getApps } from '../lib/db';
+import RailFrame from "../components/RailFrame.astro";
 
 const apps = await getApps();
 const killed = apps.filter((a) => a.verdict === 'KILLED').length;
@@ -21,7 +22,7 @@ const survived = apps.filter((a) => a.verdict === 'SURVIVED').length;
       lede="One question per tool: has a native AI feature taken over the job you were paying for? Here is how each answer gets decided, and where the limits are."
     />
 
-    <div class="mx-auto max-w-3xl px-margin-mobile py-12 md:px-margin-desktop">
+    <RailFrame class="py-12" inner="max-w-3xl">
       <div class="prose-editorial">
         <p>
           Every few weeks a major AI company ships something that quietly replaces a product
@@ -96,6 +97,6 @@ const survived = apps.filter((a) => a.verdict === 'SURVIVED').length;
         <a href="/submit" class="btn-primary">Submit a correction</a>
         <a href="/stats" class="btn-ghost">See the aggregate numbers</a>
       </div>
-    </div>
+    </RailFrame>
   </main>
 </Layout>
