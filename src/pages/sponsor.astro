@@ -1,61 +1,12 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
+import SponsorBooking from '../components/SponsorBooking.tsx';
 import { getApps } from '../lib/db';
 
 const apps = await getApps();
 const TOTAL_APPS = apps.length;
 const SPONSOR_EMAIL = 'merisdabhi00@gmail.com';
-
-const tiers = [
-  {
-    name: 'Side rail',
-    price: '$120',
-    unit: '/ week',
-    blurb: 'Always-on presence next to the list itself.',
-    features: [
-      'Slot on both side rails',
-      'Shown site-wide, every page',
-      'Logo plus a one-line pitch',
-      'Rotates with at most two others',
-    ],
-    accent: false,
-  },
-  {
-    name: 'Featured casualty',
-    price: '$260',
-    unit: '/ week',
-    blurb: 'For tools that want to argue their own verdict.',
-    features: [
-      'Highlight card at the top of the list',
-      'Both side rails included',
-      'Right of reply on your entry',
-      'Newsletter mention',
-    ],
-    accent: true,
-  },
-  {
-    name: 'Takeover',
-    price: '$600',
-    unit: '/ week',
-    blurb: 'The whole archive, to yourself.',
-    features: [
-      'Exclusive — no other sponsors that week',
-      'All rail and featured slots',
-      'Custom accent colour site-wide',
-      'Dedicated newsletter send',
-    ],
-    accent: false,
-  },
-];
-
-function sponsorHref(tier: (typeof tiers)[number]) {
-  const subject = encodeURIComponent(`Sponsor inquiry: ${tier.name}`);
-  const body = encodeURIComponent(
-    `Hi,\n\nI'm interested in the ${tier.name} sponsor plan (${tier.price} ${tier.unit}).\n\nPlease share availability and next steps.\n\nThanks,`
-  );
-  return `mailto:${SPONSOR_EMAIL}?subject=${subject}&body=${body}`;
-}
 ---
 
 <Layout
@@ -86,51 +37,30 @@ function sponsorHref(tier: (typeof tiers)[number]) {
     </PageHero>
 
     <div class="mx-auto max-w-content px-margin-mobile py-12 md:px-margin-desktop">
-      <div class="grid gap-3 md:grid-cols-3">
-        {
-          tiers.map((t) => (
-            <div
-              class:list={[
-                'flex flex-col rounded-xl border p-6',
-                t.accent ? 'border-primary/50 bg-primary/[0.05]' : 'border-hair bg-card',
-              ]}
-            >
-              {t.accent && (
-                <span class="mb-3 self-start rounded-full bg-primary px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-on-primary">
-                  most popular
-                </span>
-              )}
-              <h3 class="font-display text-[24px] leading-none text-on-surface">{t.name}</h3>
-              <p class="mt-2 text-[13px] text-on-surface-variant">{t.blurb}</p>
-              <div class="mt-4 flex items-baseline gap-1.5">
-                <span class="tnum font-display text-[36px] leading-none text-primary">{t.price}</span>
-                <span class="font-mono text-[12px] text-faint">{t.unit}</span>
-              </div>
-              <ul class="mt-5 flex flex-1 flex-col gap-2.5">
-                {t.features.map((f) => (
-                  <li class="flex items-start gap-2 text-[13px] text-on-surface-variant">
-                    <span class="material-symbols-outlined shrink-0 text-[15px] text-primary">check</span>
-                    {f}
-                  </li>
-                ))}
-              </ul>
-              <a
-                href={sponsorHref(t)}
-                class:list={['mt-6 justify-center', t.accent ? 'btn-primary' : 'btn-ghost']}
-              >
-                Book this slot
-              </a>
-            </div>
-          ))
-        }
+      <div class="rounded-xl border border-hair bg-card p-6">
+        <h2 class="label">what a rail slot is</h2>
+        <p class="mt-3 max-w-2xl text-[14px] leading-relaxed text-on-surface-variant">
+          Two narrow columns run down either side of the archive — the same rails on every page:
+          the death list, each verdict, the comparison tool, the graveyard. A slot is one small card
+          in one of those rails: your logo, your name, one line of pitch, one link. It stays put
+          while people read, and it is labelled sponsored, always.
+        </p>
+        <p class="mt-3 max-w-2xl text-[14px] leading-relaxed text-on-surface-variant">
+          Higher slots sit further up the rail and are seen first, so they cost more. Prices and
+          availability below are live — if a slot shows as booked, the date is when it frees up.
+        </p>
       </div>
 
-      <div class="mt-10 rounded-xl border border-hair bg-card p-6">
+      <div class="mt-10">
+        <SponsorBooking client:load />
+      </div>
+
+      <div class="mt-14 rounded-xl border border-hair bg-card p-6">
         <h2 class="label">a note on independence</h2>
         <p class="mt-3 max-w-2xl text-[14px] leading-relaxed text-on-surface-variant">
           Sponsorship buys placement, not a verdict. A sponsored tool keeps whatever rating the
-          archive gave it — the Featured Casualty tier exists precisely so a company can argue its
-          side in public rather than quietly buy a better grade. Sponsored slots are always labelled.
+          archive gave it — a slot exists precisely so a company can argue its side in public rather
+          than quietly buy a better grade. Sponsored slots are always labelled.
         </p>
       </div>
 

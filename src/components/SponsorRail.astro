@@ -1,37 +1,14 @@
 ---
-// Sponsor rail — shown on both sides of the layout on very wide screens.
-const { side = 'left' } = Astro.props;
-const slots = [
-  { tag: 'Your tool here', note: 'Reach 40k builders', accent: true },
-  { tag: 'Open slot', note: 'From $X / week' },
-];
+// Sponsor rail — the narrow "ears" either side of the layout on wide screens.
+// Slots are sold through /sponsor; this only renders whatever is currently live.
+import SponsorRailIsland from './SponsorRailIsland.tsx';
+import { getRailSlots, getSlotPrices } from '../lib/sponsors';
+
+const { side = 'left' } = Astro.props as { side?: 'left' | 'right' };
+
+// Build-time snapshot; the island refreshes it in the browser so a slot sold
+// since the last deploy appears without waiting for a rebuild.
+const [slots, prices] = await Promise.all([getRailSlots(), getSlotPrices()]);
 ---
 
-<aside
-  class:list={[
-    'hidden 2xl:flex flex-col gap-3 w-44 shrink-0 sticky top-24 self-start',
-    side === 'left' ? 'items-end' : 'items-start',
-  ]}
-  aria-label={`${side} sponsor rail`}
->
-  <span class="label">sponsored</span>
-  {
-    slots.map((s) => (
-      <a
-        href="/sponsor"
-        class:list={[
-          'w-44 h-36 rounded-xl flex flex-col items-center justify-center text-center gap-2 p-4 no-underline transition-all border',
-          s.accent
-            ? 'border-primary/40 bg-primary/[0.06] text-primary hover:bg-primary/10'
-            : 'border-dashed border-hair text-faint hover:border-hair-strong hover:text-on-surface-variant',
-        ]}
-      >
-        <span class="material-symbols-outlined text-[20px]">
-          {s.accent ? 'campaign' : 'add'}
-        </span>
-        <span class="font-mono text-[11px] uppercase tracking-wider font-semibold">{s.tag}</span>
-        <span class="font-mono text-[10px] opacity-70">{s.note}</span>
-      </a>
-    ))
-  }
-</aside>
+<SponsorRailIsland side={side} initial={slots} prices={prices} client:load />
