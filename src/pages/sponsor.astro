@@ -1,7 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
-import SponsorBooking from '../components/SponsorBooking.tsx';
+import SponsorSlots from '../components/SponsorSlots.tsx';
 import { getApps } from '../lib/db';
 
 const apps = await getApps();
@@ -51,8 +51,27 @@ const SPONSOR_EMAIL = 'merisdabhi00@gmail.com';
         </p>
       </div>
 
+      <!-- three steps, so nobody has to guess what happens after they click -->
+      <div class="mt-6 grid gap-3 sm:grid-cols-3">
+        {
+          [
+            ['1', 'Pick a slot', 'Click any slot below for the full details, the price and what you get.'],
+            ['2', 'Send the email', 'One button fills in the slot, the dates and your card. Just hit send.'],
+            ['3', 'Go live', 'Meris replies with payment details and puts your card up — usually same day.'],
+          ].map(([n, title, body]) => (
+            <div class="rounded-xl border border-hair bg-card p-5">
+              <span class="grid h-7 w-7 place-items-center rounded-full bg-primary/10 font-mono text-[12px] font-bold text-primary">
+                {n}
+              </span>
+              <div class="mt-3 text-[14px] font-semibold text-on-surface">{title}</div>
+              <p class="mt-1.5 text-[13px] leading-relaxed text-on-surface-variant">{body}</p>
+            </div>
+          ))
+        }
+      </div>
+
       <div class="mt-10">
-        <SponsorBooking client:load />
+        <SponsorSlots client:load />
       </div>
 
       <div class="mt-14 rounded-xl border border-hair bg-card p-6">
