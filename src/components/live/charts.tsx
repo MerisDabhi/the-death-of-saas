@@ -17,11 +17,14 @@ export const VIZ = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)'] as const;
 const series = (i: number, alpha = 1) =>
   `rgb(${VIZ[i % VIZ.length]}${alpha === 1 ? '' : ` / ${alpha}`})`;
 
+/** useLayoutEffect warns when the island is server-rendered; effect is a no-op there. */
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 /** Measures a block so the SVG can be laid out in real pixels, not stretched. */
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [w, setW] = useState(0);
-  useLayoutEffect(() => {
+  useIsoLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const ro = new ResizeObserver(() => setW(el.clientWidth));
@@ -101,17 +104,26 @@ export function StatTile({
   label,
   value,
   sub,
+  accent = false,
 }: {
   label: string;
   value: string;
   sub?: string;
+  /** lifts the one tile that carries the honest read of the raw counts */
+  accent?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1 bg-card px-4 py-4">
       {/* proportional figures: tabular-nums makes a standalone number look loose */}
-      <span className="font-display text-[28px] leading-none text-on-surface">{value}</span>
+      <span
+        className={`font-display text-[28px] leading-none ${
+          accent ? 'text-primary' : 'text-on-surface'
+        }`}
+      >
+        {value}
+      </span>
       <span className="label">{label}</span>
-      {sub && <span className="text-[11px] text-faint">{sub}</span>}
+      {sub && <span className="text-[11px] leading-snug text-faint">{sub}</span>}
     </div>
   );
 }
@@ -456,59 +468,6 @@ function TipRow({
       {/* value leads, label follows — the reader already knows the series */}
       <span className="tnum text-[13px] font-semibold text-on-surface">{full(value)}</span>
       <span className="text-[11px] text-on-surface-variant">{label}</span>
-    </div>
-  );
-}
-
-/* ==========================================================================
-   Stacked composition bar — used where the parts genuinely make a whole.
-   Segments are separated by a 2px surface gap, never a stroke.
-   ========================================================================== */
-
-export function StackedBar({
-  parts,
-  unit,
-}: {
-  parts: { key: string; label: string; n: number }[];
-  unit: string;
-}) {
-  const total = parts.reduce((s, p) => s + p.n, 0);
-  if (!total) return <Empty>no data yet</Empty>;
-  const shown = parts.slice(0, 3);
-  const rest = parts.slice(3).reduce((s, p) => s + p.n, 0);
-  const all = rest > 0 ? [...shown, { key: '__other', label: 'other', n: rest }] : shown;
-
-  return (
-    <div>
-      <div className="flex h-6 w-full gap-[2px] overflow-hidden rounded-[3px]">
-        {all.map((p, i) => (
-          <div
-            key={p.key}
-            className="h-full"
-            style={{
-              flex: `${p.n} 0 0`,
-              background: i < 3 ? series(i) : 'rgb(var(--c-hair-strong))',
-            }}
-          />
-        ))}
-      </div>
-      <ul className="mt-3 flex flex-col gap-1.5">
-        {all.map((p, i) => (
-          <li key={p.key} className="flex items-center gap-2 text-[12px]">
-            <Swatch shape="rect" color={i < 3 ? series(i) : 'rgb(var(--c-hair-strong))'} />
-            <span className="flex-1 truncate text-on-surface">{p.label}</span>
-            <span className="tnum text-on-surface-variant">
-              {((p.n / total) * 100).toFixed(0)}%
-            </span>
-            <span className="tnum w-10 text-right font-semibold text-on-surface">
-              {full(p.n)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-[11px] text-faint">
-        {full(total)} {unit}
-      </p>
     </div>
   );
 }

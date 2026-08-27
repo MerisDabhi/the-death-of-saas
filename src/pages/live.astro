@@ -2,21 +2,199 @@
 /**
  * /live — the public visitor dashboard.
  *
- * Deliberately unlinked: it is not in the header, the footer, the sitemap or
- * robots.txt. You get here by typing the URL. Everything on it is real traffic
- * from the `track` edge function, aggregated country-level only.
+ * Public on purpose: it is the proof behind /sponsor. Anyone considering a rail
+ * slot can watch the traffic arrive instead of taking a number on trust.
+ *
+ * Everything on it is real traffic from the `track` edge function, aggregated
+ * country-level only. The page copy, the privacy note and the sponsor call to
+ * action are server-rendered Astro so the page is complete HTML before any
+ * JavaScript runs — only the figures themselves are filled in by the island.
  */
 import Layout from '../layouts/Layout.astro';
 import LiveDashboard from '../components/live/LiveDashboard';
+
+const SPONSOR_EMAIL = 'merisdabhi00@gmail.com';
+const mailto = `mailto:${SPONSOR_EMAIL}?subject=${encodeURIComponent(
+  'Sponsoring The Death of SaaS',
+)}`;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Live traffic — The Death of SaaS',
+  description:
+    'A public, real-time dashboard of who is reading The Death of SaaS right now, aggregated to country level.',
+  url: 'https://thedeathofsaas.com/live',
+  isPartOf: { '@type': 'WebSite', name: 'The Death of SaaS', url: 'https://thedeathofsaas.com' },
+};
 ---
 
 <Layout
-  title="Live — who's on The Death of SaaS right now"
-  description="Real-time, country-level visitor stats for The Death of SaaS."
-  glow={false}
-  noindex
+  title="Live traffic — who's reading The Death of SaaS right now"
+  description="A public, real-time dashboard of every visitor on The Death of SaaS: who is online now, which pages they are reading, and where in the world they are. Country-level only, no cookies, nobody identifiable."
+  glow={true}
+  jsonLd={jsonLd}
 >
-  <main class="mx-auto w-full max-w-content px-margin-mobile py-8 sm:px-margin-desktop sm:py-10">
-    <LiveDashboard client:only="react" />
+  <main class="w-full flex-1">
+    <!-- ===================== hero ===================== -->
+    <section class="relative w-full overflow-hidden">
+      <!-- decorative only: .grid-bg carries a mask, so it must never wrap content -->
+      <div
+        class="grid-bg pointer-events-none absolute inset-x-0 top-0 h-[440px]"
+        aria-hidden="true"
+      >
+      </div>
+
+      <div class="relative mx-auto max-w-content px-margin-mobile pt-12 md:px-margin-desktop">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span
+            class="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-primary/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-primary"
+          >
+            <span class="pulse-dot h-1.5 w-1.5 rounded-full bg-primary"></span>
+             live
+          </span>
+          <span class="label">public dashboard · updates every 5 seconds</span>
+        </div>
+
+        <h1
+          class="mt-4 max-w-4xl text-balance font-display text-display-lg leading-none text-on-surface"
+        >
+          Who is reading the archive <span class="text-primary">right now</span>
+        </h1>
+
+        <p class="mt-4 max-w-2xl text-pretty text-[15.5px] leading-relaxed text-on-surface-variant">
+          Most sites ask you to believe their traffic numbers. This one just shows you. Every
+          visitor below is real and arriving live, counted by a first-party endpoint that
+          resolves the country and throws the IP away. No analytics vendor sees any of it — and
+          neither do we, beyond what is on this page.
+        </p>
+
+        <!-- the board: globe, counter, feed, range charts -->
+        <div class="mt-10 pb-14">
+          <LiveDashboard client:load />
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== sponsor call to action ===================== -->
+    <section class="relative w-full border-y border-hair bg-surface">
+      <div class="mx-auto max-w-content px-margin-mobile py-12 md:px-margin-desktop">
+        <div class="grid gap-8 lg:grid-cols-[1.35fr_1fr] lg:items-center">
+          <div>
+            <div class="label">sponsor</div>
+            <h2
+              class="mt-3 max-w-2xl text-balance font-display text-display-md leading-tight text-on-surface"
+            >
+              This is the audience. Two narrow rails run beside it.
+            </h2>
+            <p class="mt-4 max-w-2xl text-[14.5px] leading-relaxed text-on-surface-variant">
+              Four small cards sit in the margins of every page in the archive — the death list,
+              each verdict, the comparison tool, the graveyard. One logo, one line, one link,
+              labelled sponsored, always. You have just watched the traffic they sit in front of,
+              on the same dashboard we use ourselves. Nothing on this page is a projection.
+            </p>
+
+            <div class="mt-7 flex flex-wrap items-center gap-3">
+              <a href="/sponsor" class="btn-primary">See the slots and prices</a>
+              <a href={mailto} class="btn-ghost">Email Meris directly</a>
+            </div>
+
+            <p class="mt-4 font-mono text-[11.5px] text-faint">
+              from $20 / week · sponsorship buys placement, never a verdict
+            </p>
+          </div>
+
+          <!-- rail diagram: shows literally where a slot sits on the page -->
+          <div class="card p-5">
+            <p class="label mb-4">where a slot sits</p>
+            <div class="flex items-stretch gap-2" aria-hidden="true">
+              <div class="flex w-[18%] shrink-0 flex-col gap-2">
+                <div class="rounded-md border border-primary/40 bg-primary/10 py-3.5"></div>
+                <div class="rounded-md border border-primary/25 bg-primary/[0.06] py-3.5"></div>
+              </div>
+              <div class="flex-1 rounded-md border border-hair bg-surface-container p-3">
+                <div class="h-2 w-1/2 rounded-full bg-hair-strong"></div>
+                <div class="mt-2.5 h-1.5 w-full rounded-full bg-hair"></div>
+                <div class="mt-1.5 h-1.5 w-5/6 rounded-full bg-hair"></div>
+                <div class="mt-1.5 h-1.5 w-full rounded-full bg-hair"></div>
+                <div class="mt-4 h-2 w-1/3 rounded-full bg-hair-strong"></div>
+                <div class="mt-2.5 h-1.5 w-full rounded-full bg-hair"></div>
+                <div class="mt-1.5 h-1.5 w-4/5 rounded-full bg-hair"></div>
+              </div>
+              <div class="flex w-[18%] shrink-0 flex-col gap-2">
+                <div class="rounded-md border border-primary/40 bg-primary/10 py-3.5"></div>
+                <div class="rounded-md border border-primary/25 bg-primary/[0.06] py-3.5"></div>
+              </div>
+            </div>
+            <p class="mt-4 text-[12.5px] leading-relaxed text-on-surface-variant">
+              Four slots, two either side. Higher slots are seen first and cost more. They stay
+              put while people read.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== how this works ===================== -->
+    <section class="mx-auto w-full max-w-content px-margin-mobile py-12 md:px-margin-desktop">
+      <h2 class="font-display text-[22px] leading-tight text-on-surface">How this page works</h2>
+      <p class="mt-2 max-w-2xl text-[14px] leading-relaxed text-on-surface-variant">
+        A dashboard that sells sponsorship should be auditable. Here is exactly what is
+        collected, what is thrown away, and what you are looking at.
+      </p>
+
+      <div
+        class="mt-7 grid gap-px overflow-hidden rounded-xl border border-hair bg-hair md:grid-cols-2"
+      >
+        <article class="bg-card p-6">
+          <h3 class="label">the IP never lands</h3>
+          <p class="mt-3 text-[13.5px] leading-relaxed text-on-surface-variant">
+            Every page posts a view to a small first-party endpoint. That endpoint reads the
+            request&rsquo;s IP, turns it into a two-letter country code, and
+            <strong class="text-on-surface">throws the IP away</strong> — it is never written
+            down, logged, or forwarded. There is no Google Analytics on this site, and no third
+            party receives any of it.
+          </p>
+        </article>
+
+        <article class="bg-card p-6">
+          <h3 class="label">no cookie, no identity</h3>
+          <p class="mt-3 text-[13.5px] leading-relaxed text-on-surface-variant">
+            The only identifier is a random id in the tab&rsquo;s
+            <code class="text-on-surface">sessionStorage</code>. It dies when the tab closes, so
+            there is no cookie, no cross-site tracking, and no way to recognise anyone on a
+            second visit. Visitors sending <code class="text-on-surface">Do Not Track</code> or
+            Global Privacy Control are never counted, and known crawlers are dropped.
+          </p>
+        </article>
+
+        <article class="bg-card p-6">
+          <h3 class="label">the globe is not a location</h3>
+          <p class="mt-3 text-[13.5px] leading-relaxed text-on-surface-variant">
+            Each visitor is plotted at their country&rsquo;s geographic
+            <strong class="text-on-surface">centroid</strong> — a dot over Kansas means
+            &ldquo;the United States&rdquo;, nothing more precise, ever. Land is sampled from
+            Natural Earth; the flags are real flag artwork.
+          </p>
+        </article>
+
+        <article class="bg-card p-6">
+          <h3 class="label">aggregated before it leaves</h3>
+          <p class="mt-3 text-[13.5px] leading-relaxed text-on-surface-variant">
+            The raw visitor rows are not readable from this page at all. Two database functions
+            return finished aggregates and nothing else — the live figures every 5 seconds, the
+            range charts every 60. <em class="text-on-surface">Engaged</em> counts a session that
+            opened a second page or was still there after 30 seconds.
+          </p>
+        </article>
+      </div>
+
+      <p class="mt-6 font-mono text-[11.5px] leading-relaxed text-faint">
+        Questions about the methodology, or want a figure broken down before you book a slot? <a
+          href={`mailto:${SPONSOR_EMAIL}`}
+          class="text-primary no-underline hover:underline">{SPONSOR_EMAIL}</a
+        >
+      </p>
+    </section>
   </main>
 </Layout>

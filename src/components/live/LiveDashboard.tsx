@@ -6,7 +6,6 @@ import {
   ColumnChart,
   Empty,
   Refetching,
-  StackedBar,
   StatTile,
   useTick,
   type BarRow,
@@ -72,6 +71,11 @@ function Flag({ cc, size = 20 }: { cc: string; size?: 20 | 40 }) {
       }}
     />
   );
+}
+
+/** Placeholder that holds the layout while the first fetch is in flight. */
+function Skel({ className = '' }: { className?: string }) {
+  return <span className={`inline-block animate-pulse rounded bg-hair ${className}`} />;
 }
 
 export default function LiveDashboard() {
@@ -169,17 +173,6 @@ export default function LiveDashboard() {
     [stats],
   );
 
-  const refRows: BarRow[] = useMemo(
-    () =>
-      (stats?.referrers ?? []).slice(0, 10).map((r) => ({
-        key: r.host,
-        name: r.host,
-        label: <span className="truncate">{r.host}</span>,
-        value: r.sessions,
-      })),
-    [stats],
-  );
-
   const seriesPoints: ColumnPoint[] = useMemo(() => {
     if (!stats) return [];
     const s = stats.series;
@@ -203,17 +196,6 @@ export default function LiveDashboard() {
     }));
   }, [stats]);
 
-  const hourPoints: ColumnPoint[] = useMemo(
-    () =>
-      (stats?.hours ?? []).map((h) => ({
-        key: String(h.h),
-        tick: h.h % 4 === 0 ? String(h.h).padStart(2, '0') : '',
-        tip: `${String(h.h).padStart(2, '0')}:00–${String((h.h + 1) % 24).padStart(2, '0')}:00 UTC`,
-        a: h.n,
-      })),
-    [stats],
-  );
-
   const ambient = useMemo(
     () => (stats?.countries ?? []).slice(0, 40).map((c) => ({ cc: c.cc, n: c.visits })),
     [stats],
@@ -221,40 +203,21 @@ export default function LiveDashboard() {
 
   const online = pulse?.online ?? 0;
   const countryChips = stats?.countries ?? [];
-  const chips = allCountries ? countryChips : countryChips.slice(0, 5);
+  const chips = allCountries ? countryChips : countryChips.slice(0, 6);
+
+  // Only a total failure is worth interrupting the page for. A blip while we
+  // already hold data is reported quietly next to the freshness readout.
+  const dead = !pulse && !stats && (pulseError || statsError);
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* ---------- strip ---------- */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-hair pb-3">
-        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-on-surface-variant">
-          <span className="flex items-center gap-1.5 text-primary">
-            <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-primary" />
-            live
-          </span>
-          <span className="text-faint">·</span>
-          <span>who&rsquo;s on the site right now</span>
-          <span className="hidden text-faint sm:inline">·</span>
-          <span className="hidden text-faint sm:inline">public, because why not</span>
-        </div>
-        <p className="font-mono text-[11px] text-faint">
-          country-level only, nobody is identifiable
-        </p>
-      </div>
-
-      {(pulseError || statsError) && (
-        <p className="rounded-lg border border-killed/40 bg-killed/10 px-3 py-2 font-mono text-[12px] text-killed">
-          {pulseError ?? statsError}
-        </p>
-      )}
-
-      {/* ---------- hero: globe + right column ---------- */}
-      <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:gap-10">
-        <div>
+    <div className="flex flex-col gap-8">
+      {/* ================= hero: globe + live console ================= */}
+      <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:gap-12">
+        <div className="relative">
           <Globe live={pulse?.points ?? []} ambient={ambient} />
-          <div className="mt-3 flex items-center justify-center gap-4 font-mono text-[10.5px] text-faint">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-mono text-[10.5px] text-faint">
             <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-primary" />
+              <span className="h-2 w-2 rounded-full bg-primary shadow-glow" />
               on the site now
             </span>
             <span className="flex items-center gap-1.5">
@@ -264,35 +227,45 @@ export default function LiveDashboard() {
           </div>
         </div>
 
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            {/* the one hero figure on this page */}
-            <span className="font-display text-[clamp(3rem,7vw,4.5rem)] font-bold leading-none text-on-surface">
-              {pulse ? full(online) : '—'}
+        {/* the console: corner brackets frame the one hero figure */}
+        <div className="relative min-w-0 rounded-xl border border-hair bg-card/60 p-6 sm:p-7">
+          <Bracket className="left-[-1px] top-[-1px]" />
+          <Bracket className="right-[-1px] top-[-1px] rotate-90" />
+          <Bracket className="bottom-[-1px] right-[-1px] rotate-180" />
+          <Bracket className="bottom-[-1px] left-[-1px] -rotate-90" />
+
+          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-primary">
+            <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-primary" />
+            live now
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
+            <span className="font-display text-[clamp(3.25rem,7.5vw,5rem)] font-bold leading-none tracking-tight text-on-surface">
+              {pulse ? full(online) : <Skel className="h-[0.72em] w-[1.6ch] align-baseline" />}
             </span>
             <span className="text-[15px] text-on-surface-variant">
               {online === 1 ? 'person on the site right now' : 'people on the site right now'}
             </span>
           </div>
 
-          <p className="mt-3 font-mono text-[12.5px] text-faint">
+          <p className="mt-3.5 font-mono text-[12.5px] leading-relaxed text-faint">
             from{' '}
             <span className="tnum text-on-surface-variant">{pulse?.online_countries ?? 0}</span>{' '}
             {pulse?.online_countries === 1 ? 'country' : 'countries'}
-            <span className="mx-2">·</span>
+            <span className="mx-2 text-hair-strong">·</span>
             <span className="tnum text-on-surface-variant">{full(pulse?.total_visits ?? 0)}</span>{' '}
-            visits
+            visits all-time
             {pulse?.since && <> since {shortDate(pulse.since)}</>}
           </p>
 
-          <LiveFeed pulse={pulse} fetchedAt={pulseAt.current} />
+          <LiveFeed pulse={pulse} fetchedAt={pulseAt.current} dead={!!dead} />
 
           <div className="mt-5 border-t border-hair pt-4">
-            <p className="label mb-3">
-              visitors · {range.short} · by country
-            </p>
+            <p className="label mb-3">visitors · {range.short} · by country</p>
             {chips.length === 0 ? (
-              <p className="text-[12px] text-faint">no visits recorded in this range yet.</p>
+              <p className="text-[12px] text-faint">
+                {stats ? 'no visits recorded in this range yet.' : 'loading…'}
+              </p>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 {chips.map((c) => (
@@ -302,13 +275,13 @@ export default function LiveDashboard() {
                     <span className="font-semibold text-on-surface">{full(c.visits)}</span>
                   </span>
                 ))}
-                {countryChips.length > 5 && (
+                {countryChips.length > 6 && (
                   <button
                     type="button"
                     onClick={() => setAllCountries((v) => !v)}
                     className="font-mono text-[11px] text-faint underline decoration-hair-strong underline-offset-4 hover:text-on-surface"
                   >
-                    {allCountries ? 'show fewer' : `+ ${countryChips.length - 5} more`}
+                    {allCountries ? 'show fewer' : `+ ${countryChips.length - 6} more`}
                   </button>
                 )}
               </div>
@@ -317,7 +290,23 @@ export default function LiveDashboard() {
         </div>
       </div>
 
-      {/* ---------- filter row: scopes everything below it ---------- */}
+      {dead && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hair bg-card px-4 py-3.5">
+          <p className="font-mono text-[12px] text-on-surface-variant">
+            The live feed is not answering right now. The numbers are still being collected —
+            this page just cannot read them this second.
+          </p>
+          <button
+            type="button"
+            onClick={() => loadStats(days)}
+            className="btn-ghost !py-1.5 !text-[12px]"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {/* ================= range filter ================= */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-y border-hair py-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="label mr-1">range</span>
@@ -333,28 +322,38 @@ export default function LiveDashboard() {
             </button>
           ))}
         </div>
-        <Freshness at={pulseAt.current} />
+        <Freshness at={pulseAt.current} stale={!!pulseError} />
       </div>
 
-      {/* ---------- stat tiles ---------- */}
+      {/* ================= stat tiles ================= */}
       <Refetching busy={busy}>
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-hair bg-hair sm:grid-cols-3 lg:grid-cols-5">
-          <StatTile label={`visits · ${range.short}`} value={full(stats?.visits ?? 0)} />
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-hair bg-hair sm:grid-cols-3 lg:grid-cols-6">
+          <StatTile label={`page views · ${range.short}`} value={full(stats?.visits ?? 0)} />
           <StatTile label={`sessions · ${range.short}`} value={full(stats?.sessions ?? 0)} />
+          <StatTile
+            label="engaged sessions"
+            value={full(stats?.engaged_sessions ?? 0)}
+            sub="2nd page, or still there at 30s"
+            accent
+          />
           <StatTile label="countries" value={full(stats?.countries_count ?? 0)} />
           <StatTile
             label="pages / session"
             value={stats?.pages_per_session ? String(stats.pages_per_session) : '—'}
           />
           <StatTile
-            label="single-page sessions"
-            value={stats ? `${stats.bounce_rate}%` : '—'}
-            sub="left after one page"
+            label="peak"
+            value={full(stats?.peak ?? 0)}
+            sub={
+              stats
+                ? `views in one ${stats.bucket === 'day' ? 'day' : stats.bucket === '6h' ? '6h block' : 'hour'}`
+                : undefined
+            }
           />
         </div>
       </Refetching>
 
-      {/* ---------- charts ---------- */}
+      {/* ================= charts ================= */}
       <Refetching busy={busy}>
         <div className="flex flex-col gap-4">
           <Card
@@ -389,87 +388,19 @@ export default function LiveDashboard() {
               )}
             </Card>
           </div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card title={`where they came from · ${range.short}`} hint="sessions by referrer">
-              {refRows.length ? (
-                <BarRows rows={refRows} unit="sessions" total={stats?.sessions} />
-              ) : (
-                <Empty>no referrers recorded yet</Empty>
-              )}
-            </Card>
-
-            <Card title={`hour of day · ${range.short}`} hint="page views by UTC hour">
-              {hourPoints.length ? (
-                <ColumnChart points={hourPoints} aName="page views" height={210} />
-              ) : (
-                <Empty>no visits recorded yet</Empty>
-              )}
-            </Card>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Card title="devices" hint={`sessions · ${range.short}`}>
-              <StackedBar
-                parts={(stats?.devices ?? []).map((d) => ({ key: d.k, label: d.k, n: d.n }))}
-                unit="sessions"
-              />
-            </Card>
-            <Card title="browsers" hint={`sessions · ${range.short}`}>
-              <StackedBar
-                parts={(stats?.browsers ?? []).map((d) => ({ key: d.k, label: d.k, n: d.n }))}
-                unit="sessions"
-              />
-            </Card>
-            <Card title="operating systems" hint={`sessions · ${range.short}`}>
-              <StackedBar
-                parts={(stats?.os ?? []).map((d) => ({ key: d.k, label: d.k, n: d.n }))}
-                unit="sessions"
-              />
-            </Card>
-            <Card title="languages" hint={`sessions · ${range.short}`}>
-              <StackedBar
-                parts={(stats?.languages ?? []).map((d) => ({ key: d.k, label: d.k, n: d.n }))}
-                unit="sessions"
-              />
-            </Card>
-          </div>
         </div>
       </Refetching>
-
-      {/* ---------- how this works ---------- */}
-      <section className="card p-5">
-        <h2 className="label mb-3">how this page works</h2>
-        <div className="grid gap-4 text-[12.5px] leading-relaxed text-on-surface-variant sm:grid-cols-2">
-          <p>
-            Every page on this site posts a page view to a small first-party endpoint. That
-            endpoint reads the request&rsquo;s IP address, turns it into a two-letter country
-            code, and <strong className="text-on-surface">throws the IP away</strong> — it is
-            never written down, logged, or sent anywhere. Nothing here is shared with an
-            analytics vendor.
-          </p>
-          <p>
-            The only identifier is a random id kept in the tab&rsquo;s{' '}
-            <code className="text-on-surface">sessionStorage</code>. It dies when the tab closes,
-            so there is no cookie, no cross-site tracking, and no way to recognise anyone on a
-            second visit. Visitors who send{' '}
-            <code className="text-on-surface">Do Not Track</code> are not counted at all, and
-            known crawlers are dropped.
-          </p>
-          <p>
-            The globe plots each country at its geographic{' '}
-            <strong className="text-on-surface">centroid</strong>, not at anyone&rsquo;s
-            location — a dot over Kansas means &ldquo;the United States&rdquo;, nothing more.
-            Land is sampled from Natural Earth; flags are real flag artwork.
-          </p>
-          <p>
-            The numbers refresh every {PULSE_MS / 1000} seconds for the live figures and every{' '}
-            {STATS_MS / 1000} seconds for the range charts. Everything you see is aggregated by
-            the database before it leaves it — the raw rows are not readable from this page.
-          </p>
-        </div>
-      </section>
     </div>
+  );
+}
+
+/** One corner bracket of the live console frame. */
+function Bracket({ className = '' }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none absolute h-3.5 w-3.5 border-l border-t border-primary/45 ${className}`}
+    />
   );
 }
 
@@ -477,7 +408,15 @@ export default function LiveDashboard() {
    Live feed — isolated so its per-second re-render doesn't touch the charts.
    ========================================================================== */
 
-function LiveFeed({ pulse, fetchedAt }: { pulse: Pulse | null; fetchedAt: number }) {
+function LiveFeed({
+  pulse,
+  fetchedAt,
+  dead,
+}: {
+  pulse: Pulse | null;
+  fetchedAt: number;
+  dead: boolean;
+}) {
   useTick(1000);
   const drift = fetchedAt ? (Date.now() - fetchedAt) / 1000 : 0;
   const rows = pulse?.feed ?? [];
@@ -485,10 +424,12 @@ function LiveFeed({ pulse, fetchedAt }: { pulse: Pulse | null; fetchedAt: number
   return (
     <ul className="mt-5 flex flex-col gap-2.5 border-t border-hair pt-4">
       {rows.length === 0 && (
-        <li className="font-mono text-[12.5px] text-faint">
-          {pulse
-            ? 'nobody is reading anything right this second. the globe still shows where people have been.'
-            : 'connecting to the live feed…'}
+        <li className="font-mono text-[12.5px] leading-relaxed text-faint">
+          {dead
+            ? 'the feed is unreachable this second — reconnecting.'
+            : pulse
+              ? 'nobody is reading anything right this second. the globe still shows where people have been.'
+              : 'connecting to the live feed…'}
         </li>
       )}
       {rows.slice(0, 6).map((r) => (
@@ -508,13 +449,19 @@ function LiveFeed({ pulse, fetchedAt }: { pulse: Pulse | null; fetchedAt: number
   );
 }
 
-function Freshness({ at }: { at: number }) {
+function Freshness({ at, stale }: { at: number; stale: boolean }) {
   useTick(1000);
   const secs = at ? Math.round((Date.now() - at) / 1000) : null;
   return (
     <p className="flex items-center gap-2 font-mono text-[11px] text-faint">
-      <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-primary" />
-      {secs == null ? 'connecting…' : `updated ${secs}s ago`}
+      <span
+        className={`pulse-dot h-1.5 w-1.5 rounded-full ${stale ? 'bg-wounded' : 'bg-primary'}`}
+      />
+      {stale
+        ? 'reconnecting…'
+        : secs == null
+          ? 'connecting…'
+          : `updated ${secs}s ago`}
     </p>
   );
 }

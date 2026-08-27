@@ -1,5 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /live
 
 Sitemap: https://thedeathofsaas.com/sitemap-index.xml

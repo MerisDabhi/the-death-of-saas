@@ -98,7 +98,14 @@ export default function Globe({ live, ambient }: Props) {
       canvas.style.height = `${css}px`;
     };
     resize();
-    const ro = new ResizeObserver(resize);
+    // Setting canvas.width clears it, so a resize must repaint immediately —
+    // otherwise a tab that is resized while hidden (no animation frames are
+    // delivered to a background tab) shows an empty box until it is looked at.
+    // The observer fires after this effect body, so `render` is defined by then.
+    const ro = new ResizeObserver(() => {
+      resize();
+      render(performance.now());
+    });
     ro.observe(wrap);
 
     let rot = -30;
@@ -113,7 +120,9 @@ export default function Globe({ live, ambient }: Props) {
       const size = css * dpr;
       const cx = size / 2;
       const cy = size / 2;
-      const R = size * 0.44;
+      // 0.405 rather than half the box: the instrument bezel and its ticks live
+      // outside the limb (out to R * 1.21) and must still fit the canvas.
+      const R = size * 0.405;
       ctx.clearRect(0, 0, size, size);
 
       // atmosphere: a halo just outside the limb. Its inner stop bleeds across
@@ -163,6 +172,77 @@ export default function Globe({ live, ambient }: Props) {
           z: y * SIN_T + z * COS_T,
         };
       };
+
+      // graticule: 30° parallels and meridians, drawn under the land. Faint on
+      // purpose — it is what makes the rotation legible when a hemisphere is
+      // mostly ocean and no land dots are moving.
+      ctx.strokeStyle = rgba(theme.hair, 0.85);
+      ctx.lineWidth = Math.max(0.5, dpr * 0.55);
+      type Pt = { lat: number; lon: number };
+      const stroke = (points: Pt[]) => {
+        ctx.beginPath();
+        let pen = false;
+        for (const q of points) {
+          const p = project(q.lat, q.lon);
+          if (p.z <= 0.03) {
+            pen = false;
+            continue;
+          }
+          if (pen) ctx.lineTo(p.x, p.y);
+          else {
+            ctx.moveTo(p.x, p.y);
+            pen = true;
+          }
+        }
+        ctx.stroke();
+      };
+      for (let lat = -60; lat <= 60; lat += 30) {
+        const ring: Pt[] = [];
+        for (let lon = 0; lon <= 360; lon += 4) ring.push({ lat, lon });
+        stroke(ring);
+      }
+      for (let lon = 0; lon < 360; lon += 30) {
+        const arc: Pt[] = [];
+        for (let lat = -84; lat <= 84; lat += 4) arc.push({ lat, lon });
+        stroke(arc);
+      }
+
+      // instrument bezel: a ticked ring outside the limb with a slow sweep.
+      // Pure decoration — it frames the sphere and says "instrument", but it
+      // never encodes a value.
+      const bezel = R * 1.15;
+      ctx.strokeStyle = rgba(theme.hair, 0.9);
+      ctx.lineWidth = dpr;
+      ctx.beginPath();
+      ctx.arc(cx, cy, bezel, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let deg = 0; deg < 360; deg += 5) {
+        const major = deg % 30 === 0;
+        const a = deg * RAD;
+        const r0 = bezel + dpr * 2;
+        const r1 = bezel + dpr * (major ? 6 : 3.5);
+        ctx.strokeStyle = rgba(theme.hair, major ? 1 : 0.55);
+        ctx.lineWidth = major ? dpr * 1.1 : dpr * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+        ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        ctx.stroke();
+      }
+
+      if (!still) {
+        // one sweep every 8 seconds, independent of the globe's own rotation
+        const head = ((now / 8000) % 1) * Math.PI * 2;
+        const tail = Math.PI / 3;
+        for (let i = 0; i < 14; i++) {
+          const t = i / 14;
+          ctx.strokeStyle = rgba(theme.live, 0.5 * (1 - t));
+          ctx.lineWidth = dpr * 1.6;
+          ctx.beginPath();
+          ctx.arc(cx, cy, bezel, head - tail * t, head - tail * ((i + 1) / 14));
+          ctx.stroke();
+        }
+      }
 
       // land
       const base = 1.3 * dpr;

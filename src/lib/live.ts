@@ -40,6 +40,11 @@ export interface Stats {
   countries_count: number;
   pages_per_session: number | null;
   bounce_rate: number;
+  /** sessions that opened a second page or were still there for the 30s heartbeat */
+  engaged_sessions: number;
+  engaged_visits: number;
+  /** busiest single bucket in the range */
+  peak: number;
   series: { t: string; visits: number; s: number }[];
   countries: { cc: string; visits: number; sessions: number }[];
   pages: { path: string; visits: number; sessions: number }[];
