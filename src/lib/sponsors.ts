@@ -14,7 +14,6 @@ export interface RailSlot {
 
 export interface SlotPrice {
   slot_id: number;
-  weekly_cents: number;
   monthly_cents: number;
 }
 
@@ -42,7 +41,7 @@ export async function getRailSlots(): Promise<RailSlot[]> {
   return railCache;
 }
 
-/** Slot pricing, used for the "from $X / week" hint on unsold slots. */
+/** Slot pricing, used for the "from $X / month" hint on unsold slots. */
 export async function getSlotPrices(): Promise<Record<number, SlotPrice>> {
   if (priceCache) return priceCache;
   const map: Record<number, SlotPrice> = {};

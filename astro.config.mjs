@@ -10,7 +10,10 @@ export default defineConfig({
   integrations: [
     react(),
     tailwind({ applyBaseStyles: false }),
-    // /og/* are images, not pages
-    sitemap({ filter: (page) => !page.includes('/og') }),
+    // /og/* are images, not pages; /sponsor/success is a receipt only its own
+    // buyer should ever land on, and it carries noindex to match.
+    sitemap({
+      filter: (page) => !page.includes('/og') && !page.includes('/sponsor/success'),
+    }),
   ],
 });

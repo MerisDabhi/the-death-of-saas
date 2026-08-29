@@ -41,7 +41,10 @@ function SponsorLogo({ domain, name }: { domain: string | null; name: string }) 
   );
 }
 
-const CARD = 'w-44 h-36 rounded-xl flex flex-col p-4 no-underline transition-all border';
+// Height is a floor, not a fixture: the pitch runs to 80 characters, which is
+// five lines at this width, and a fixed h-36 clipped the last of them along with
+// the "visit" row underneath it.
+const CARD = 'w-44 min-h-36 rounded-xl flex flex-col p-4 no-underline transition-all border';
 
 export default function SponsorRailIsland({
   side,
@@ -113,7 +116,7 @@ export default function SponsorRailIsland({
                 <SponsorLogo domain={s.logo_domain} name={s.name} />
                 <span className="truncate text-[13px] font-semibold text-on-surface">{s.name}</span>
               </div>
-              <p className="line-clamp-3 text-left text-[11.5px] leading-relaxed text-on-surface-variant">
+              <p className="line-clamp-5 text-left text-[11.5px] leading-relaxed text-on-surface-variant">
                 {s.tagline}
               </p>
               <span className="mt-auto inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-wider text-faint transition-colors group-hover:text-primary">
@@ -146,9 +149,9 @@ export default function SponsorRailIsland({
             </span>
             <span className="font-mono text-[10px] opacity-70">
               {price
-                ? `From $${Math.round(price.weekly_cents / 100)} / week`
+                ? `$${Math.round(price.monthly_cents / 100)} / month`
                 : accent
-                  ? 'Reach 40k builders'
+                  ? 'Book it in a minute'
                   : 'Book a slot'}
             </span>
           </a>
