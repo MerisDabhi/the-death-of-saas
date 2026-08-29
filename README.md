@@ -166,8 +166,11 @@ for. A "month" is 30 days everywhere: in the Dodo product copy, in the webhook, 
 
 Data model:
 
-- `sponsor_slots` — four rows, one per rail position. `monthly_cents` is the whole rate card;
-  `dodo_monthly_id` is the Dodo product each slot is sold through.
+- `sponsor_slots` — six rows, one per rail position (three a side). `monthly_cents` is the whole
+  rate card — $54 / $42 / $30 / $24 / $18 / $15 a month, descending with prominence.
+  `dodo_monthly_id` is the Dodo product each slot is sold through. Three a side rather than four
+  **because a fourth card falls below the fold of the sticky rail on a 1400px laptop**, and a slot
+  nobody scrolls to is a slot nobody renews; adding a seventh is one insert plus one Dodo product.
 - `sponsor_bookings` — RLS on with **no policies**, because it holds buyer emails and payment ids.
   Everything public goes through three SECURITY DEFINER RPCs: `sponsor_rail()` (card data for the
   rails), `sponsor_availability()` (prices + what is free), and `sponsor_booking_status(uuid)`
@@ -192,6 +195,11 @@ The webhook endpoint is registered in Dodo against
 
 Changing a price is one `update` on `sponsor_slots.monthly_cents` **and** the matching Dodo
 product — they must agree, because the buyer is shown the database figure and charged the Dodo one.
+
+The rail's "$X / month" hint on an open slot is baked in at build time by `getSlotPrices()`. If a
+build cannot reach Supabase that would leave every open slot priceless until the next deploy, so
+`SponsorRailIsland` re-fetches `sponsor_availability()` in the browser — but **only when the
+build-time map came back empty**, since that component renders on every page of the site.
 
 The stat band under the hero is **measured, not claimed**: `sponsor.astro` calls `live_stats(30)`
 at build time and prints page views, engaged sessions and countries, with a link to `/live` so a

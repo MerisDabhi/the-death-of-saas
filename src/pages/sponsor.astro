@@ -33,18 +33,34 @@ const proof: { n: string; l: string; sub: string }[] = live
       { n: String(TOTAL_CATEGORIES), l: 'categories', sub: 'across the archive' },
       { n: 'daily', l: 'updated', sub: 'new casualties added' },
     ];
+
+// A spec reads faster than a paragraph and dates better — every line here is a
+// fact a buyer would otherwise have to email to find out.
+const spec: [string, string][] = [
+  ['placement', 'One card in a fixed rail position, on every content page of the archive.'],
+  ['length', 'Whole months, one to twelve. One charge — nothing renews on its own.'],
+  ['the card', 'Your logo, name, one line of pitch, and a link that opens in a new tab.'],
+  ['visibility', 'Screens 1400px and wider, where the rails have room to sit.'],
+  ['labelling', 'Marked sponsored, always. The link carries rel="sponsored".'],
+];
+
+const steps: [string, string][] = [
+  ['Pick a slot', 'Choose a position and how many months.'],
+  ['Pay', 'Card checkout by Dodo. No account, no call.'],
+  ['Go live', 'Your card is in the rail seconds later.'],
+];
 ---
 
 <Layout
   title="Sponsor · The Death of SaaS"
-  description="Put your tool in front of founders, indie hackers and builders who follow every AI launch."
+  description="Put your tool in front of founders, indie hackers and builders who follow every AI launch. Book a rail slot by the month, live in a minute."
   glow={false}
 >
   <main class="w-full flex-1">
     <PageHero
       eyebrow="sponsor"
       title="Reach the people rethinking their stack"
-      lede={`This archive is read by founders, indie hackers and builders who audit their software spend for sport. We track ${TOTAL_APPS.toLocaleString()} tools and counting. If yours is on the list — or should be — this is your audience.`}
+      lede="One card, in a fixed rail position, beside every verdict in the archive. Booked in a minute — no account, no email, no waiting for anyone to say yes."
     >
       <div class="mt-8 max-w-2xl">
         <div class="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-hair bg-hair">
@@ -69,59 +85,94 @@ const proof: { n: string; l: string; sub: string }[] = live
     </PageHero>
 
     <div class="mx-auto max-w-content px-margin-mobile py-12 md:px-margin-desktop">
-      <div class="rounded-xl border border-hair bg-card p-6">
-        <h2 class="label">what a rail slot is</h2>
-        <p class="mt-3 max-w-2xl text-[14px] leading-relaxed text-on-surface-variant">
-          Two narrow columns run down either side of the archive — the same rails on every page:
-          the death list, each verdict, the comparison tool, the graveyard. A slot is one small card
-          in one of those rails: your logo, your name, one line of pitch, one link. It stays put
-          while people read, and it is labelled sponsored, always.
-        </p>
-        <p class="mt-3 max-w-2xl text-[14px] leading-relaxed text-on-surface-variant">
-          Higher slots sit further up the rail and are seen first, so they cost more. Slots are sold
-          by the month — book one month or twelve. Prices and availability below are live: if a slot
-          shows as booked, the date is when it frees up.
-        </p>
-      </div>
+      <!-- What a slot is, as a spec next to a picture of it. Nobody reads two
+           paragraphs to find out what an ad slot is. -->
+      <section class="overflow-hidden rounded-2xl border border-hair bg-card">
+        <div class="grid gap-px bg-hair lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <div class="bg-card p-6 sm:p-7">
+            <h2 class="label">what you are buying</h2>
+            <dl class="mt-5 flex flex-col">
+              {
+                spec.map(([k, v], i) => (
+                  <div
+                    class:list={[
+                      'grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-4 py-3',
+                      i > 0 && 'border-t border-hair',
+                    ]}
+                  >
+                    <dt class="label">{k}</dt>
+                    <dd class="text-[13.5px] leading-relaxed text-on-surface-variant">{v}</dd>
+                  </div>
+                ))
+              }
+            </dl>
+          </div>
 
-      <!-- three steps, so nobody has to guess what happens after they click -->
-      <div class="mt-6 grid gap-3 sm:grid-cols-3">
-        {
-          [
-            ['1', 'Pick a slot', 'Click a free slot, choose how many months, and type the card as it will appear.'],
-            ['2', 'Pay', 'Checkout by Dodo Payments. One charge for the whole run — nothing renews on its own.'],
-            ['3', 'You are live', 'Your card goes into the rail seconds after the payment clears. No approval, no waiting.'],
-          ].map(([n, title, body]) => (
-            <div class="rounded-xl border border-hair bg-card p-5">
-              <span class="grid h-7 w-7 place-items-center rounded-full bg-primary/10 font-mono text-[12px] font-bold text-primary">
-                {n}
-              </span>
-              <div class="mt-3 text-[14px] font-semibold text-on-surface">{title}</div>
-              <p class="mt-1.5 text-[13px] leading-relaxed text-on-surface-variant">{body}</p>
+          <!-- Where the slot physically sits, drawn rather than described. -->
+          <div class="flex flex-col justify-center bg-card p-6 sm:p-7">
+            <div class="label mb-4">where it sits</div>
+            <div class="flex items-stretch gap-1.5" aria-hidden="true">
+              <div class="flex w-[22%] shrink-0 flex-col gap-1.5">
+                <div class="h-9 rounded-md border border-primary/45 bg-primary/[0.12]"></div>
+                <div class="h-9 rounded-md border border-dashed border-hair-strong"></div>
+                <div class="h-9 rounded-md border border-dashed border-hair-strong"></div>
+              </div>
+              <div class="flex min-w-0 flex-1 flex-col gap-1.5 rounded-md border border-hair p-2">
+                <div class="h-2 w-2/3 rounded-full bg-on-surface/25"></div>
+                <div class="h-1.5 w-full rounded-full bg-hair-strong"></div>
+                <div class="h-1.5 w-11/12 rounded-full bg-hair-strong"></div>
+                <div class="h-1.5 w-full rounded-full bg-hair-strong"></div>
+                <div class="h-1.5 w-4/5 rounded-full bg-hair-strong"></div>
+                <div class="h-1.5 w-full rounded-full bg-hair-strong"></div>
+              </div>
+              <div class="flex w-[22%] shrink-0 flex-col gap-1.5">
+                <div class="h-9 rounded-md border border-primary/45 bg-primary/[0.12]"></div>
+                <div class="h-9 rounded-md border border-dashed border-hair-strong"></div>
+                <div class="h-9 rounded-md border border-dashed border-hair-strong"></div>
+              </div>
             </div>
+            <p class="mt-3.5 font-mono text-[10.5px] leading-relaxed text-faint">
+              Three slots a side. Higher sits further up, is seen first, and costs more.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Three steps, one line each. -->
+      <ol class="mt-4 grid gap-px overflow-hidden rounded-2xl border border-hair bg-hair sm:grid-cols-3">
+        {
+          steps.map(([title, body], i) => (
+            <li class="flex items-start gap-3 bg-card px-5 py-4">
+              <span class="tnum mt-px font-mono text-[11px] font-bold text-primary">
+                0{i + 1}
+              </span>
+              <span class="min-w-0">
+                <span class="block text-[13.5px] font-semibold text-on-surface">{title}</span>
+                <span class="mt-0.5 block text-[12.5px] leading-relaxed text-on-surface-variant">
+                  {body}
+                </span>
+              </span>
+            </li>
           ))
         }
-      </div>
+      </ol>
 
       <div class="mt-10">
         <SponsorBooking client:load />
       </div>
 
-      <div class="mt-14 rounded-xl border border-hair bg-card p-6">
-        <h2 class="label">a note on independence</h2>
-        <p class="mt-3 max-w-2xl text-[14px] leading-relaxed text-on-surface-variant">
-          Sponsorship buys placement, not a verdict. A sponsored tool keeps whatever rating the
-          archive gave it — a slot exists precisely so a company can argue its side in public rather
-          than quietly buy a better grade. Sponsored slots are always labelled.
+      <div class="mt-12 flex flex-col gap-3 border-t border-hair pt-6 sm:flex-row sm:items-baseline sm:justify-between">
+        <p class="max-w-xl text-[13px] leading-relaxed text-on-surface-variant">
+          <span class="font-semibold text-on-surface">Placement, never a verdict.</span> A sponsored
+          tool keeps whatever rating the archive gave it.
+        </p>
+        <p class="shrink-0 font-mono text-[11.5px] text-faint">
+          Bigger run or a takeover? &rarr;
+          <a href={`mailto:${SPONSOR_EMAIL}`} class="text-primary no-underline hover:underline">
+            {SPONSOR_EMAIL}
+          </a>
         </p>
       </div>
-
-      <p class="mt-8 text-center font-mono text-[12px] text-faint">
-        Longer than a year, a whole-rail takeover, or newsletter-only? →
-        <a href={`mailto:${SPONSOR_EMAIL}`} class="text-primary no-underline hover:underline">
-          {SPONSOR_EMAIL}
-        </a>
-      </p>
     </div>
   </main>
 </Layout>

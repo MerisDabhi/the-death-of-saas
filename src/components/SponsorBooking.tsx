@@ -3,9 +3,9 @@ import { supabase } from '../lib/supabase';
 
 /**
  * The whole sponsor flow, start to finish: pick a slot, pick how many months,
- * type the card, pay. No email, no waiting on a human — the Dodo webhook is what
- * puts the card in the rail, so a slot goes live seconds after the payment
- * clears.
+ * type the card, pay. No account, no email, no waiting on a human — the Dodo
+ * webhook is what puts the card in the rail, so a slot goes live seconds after
+ * the payment clears.
  */
 
 const FALLBACK_EMAIL = 'merisdabhi00@gmail.com';
@@ -16,6 +16,9 @@ type Months = (typeof MONTH_CHOICES)[number];
 
 const MAX_NAME = 40;
 const MAX_TAGLINE = 80;
+
+/** Slots per rail. Only used to draw the position glyph. */
+const RANKS = [1, 2, 3];
 
 interface Slot {
   slot_id: number;
@@ -29,11 +32,11 @@ interface Slot {
 const usd = (cents: number) =>
   `$${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
-const RANK_WORD: Record<number, string> = { 1: 'top', 2: 'second' };
+const RANK_WORD: Record<number, string> = { 1: 'First', 2: 'Second', 3: 'Third' };
 
-function positionLabel(s: Slot) {
-  return `${s.rail === 'left' ? 'Left' : 'Right'} rail — ${RANK_WORD[s.rank] ?? `#${s.rank}`}`;
-}
+const railName = (s: Slot) => `${s.rail === 'left' ? 'Left' : 'Right'} rail`;
+const rankName = (s: Slot) => `${RANK_WORD[s.rank] ?? `#${s.rank}`} position`;
+const positionLabel = (s: Slot) => `${railName(s)} — ${(RANK_WORD[s.rank] ?? `#${s.rank}`).toLowerCase()}`;
 
 function freeDate(iso: string | null) {
   if (!iso) return null;
@@ -43,6 +46,30 @@ function freeDate(iso: string | null) {
 function endDate(months: number) {
   const d = new Date(Date.now() + months * 30 * 24 * 60 * 60 * 1000);
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/**
+ * Three stacked ticks with this slot's rank filled in — says "which position"
+ * faster than the words next to it do.
+ */
+function PositionGlyph({ rank, dim }: { rank: number; dim: boolean }) {
+  return (
+    <span aria-hidden="true" className="flex shrink-0 flex-col gap-[3px]">
+      {RANKS.map((r) => (
+        <span
+          key={r}
+          className={[
+            'block h-[7px] w-[13px] rounded-[2px] border transition-colors',
+            r === rank
+              ? dim
+                ? 'border-hair-strong bg-hair-strong'
+                : 'border-primary/60 bg-primary/40'
+              : 'border-hair',
+          ].join(' ')}
+        />
+      ))}
+    </span>
+  );
 }
 
 /** Favicon chain, same three sources the rest of the site uses. */
@@ -77,6 +104,18 @@ function normaliseUrl(raw: string): string | null {
   }
 }
 
+function hostOf(url: string | null): string {
+  if (!url) return 'yoursite.com';
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return 'yoursite.com';
+  }
+}
+
+const field =
+  'rounded-lg border border-hair bg-surface-container-low px-3 py-2.5 text-[13.5px] text-on-surface outline-none transition-colors placeholder:text-faint focus:border-primary/50 focus:bg-card';
+
 export default function SponsorBooking() {
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -106,10 +145,10 @@ export default function SponsorBooking() {
   }, []);
 
   const open = useMemo(() => slots?.find((s) => s.slot_id === openId) ?? null, [slots, openId]);
-  const chain = faviconChain(normaliseUrl(url) ?? '');
+  const cleanUrl = normaliseUrl(url);
+  const chain = faviconChain(cleanUrl ?? '');
   const total = open ? open.monthly_cents * months : 0;
 
-  const cleanUrl = normaliseUrl(url);
   const ready = Boolean(
     open && !open.taken && name.trim() && tagline.trim() && cleanUrl && EMAIL.test(email.trim()),
   );
@@ -170,7 +209,7 @@ export default function SponsorBooking() {
 
   if (failed) {
     return (
-      <div className="rounded-xl border border-hair bg-card p-6 text-center">
+      <div className="rounded-2xl border border-hair bg-card p-8 text-center">
         <p className="text-[14px] text-on-surface-variant">Could not load slot availability.</p>
         <button onClick={load} className="btn-ghost mt-3 !text-[13px]">
           Try again
@@ -190,11 +229,11 @@ export default function SponsorBooking() {
 
   if (!slots) {
     return (
-      <div className="grid gap-3 sm:grid-cols-2">
-        {[0, 1, 2, 3].map((i) => (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
           <div
             key={i}
-            className="h-28 animate-pulse rounded-xl border border-hair bg-surface-container/50"
+            className="h-[7.25rem] animate-pulse rounded-2xl border border-hair bg-surface-container/40"
           />
         ))}
       </div>
@@ -203,6 +242,13 @@ export default function SponsorBooking() {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-[26px] leading-none text-on-surface">Pick a slot</h2>
+        <span className="font-mono text-[11.5px] text-faint">
+          {slots.filter((s) => !s.taken).length} of {slots.length} open
+        </span>
+      </div>
+
       {error && (
         <p
           role="alert"
@@ -212,7 +258,7 @@ export default function SponsorBooking() {
         </p>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {slots.map((s, i) => {
           const isOpen = s.slot_id === openId;
           return (
@@ -226,21 +272,39 @@ export default function SponsorBooking() {
               disabled={s.taken}
               aria-expanded={isOpen}
               className={[
-                'rounded-xl border p-4 text-left transition-all',
+                'group relative flex flex-col gap-3 overflow-hidden rounded-2xl border p-4 text-left transition-all duration-200',
                 s.taken
-                  ? 'cursor-not-allowed border-hair bg-card opacity-60'
+                  ? 'cursor-not-allowed border-hair bg-surface-container-low'
                   : isOpen
-                    ? 'border-primary/60 bg-primary/[0.06] shadow-lift'
-                    : 'border-hair bg-card hover:border-hair-strong hover:shadow-lift',
+                    ? 'border-primary/55 bg-primary/[0.05] shadow-lift'
+                    : 'border-hair bg-card hover:-translate-y-px hover:border-hair-strong hover:shadow-lift',
               ].join(' ')}
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-[14px] font-semibold text-on-surface">
-                  {positionLabel(s)}
+              {!s.taken && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-hair-strong to-transparent"
+                />
+              )}
+
+              <div className="flex items-start gap-3">
+                <PositionGlyph rank={s.rank} dim={s.taken} />
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={[
+                      'block truncate text-[13.5px] font-semibold',
+                      s.taken ? 'text-on-surface-variant' : 'text-on-surface',
+                    ].join(' ')}
+                  >
+                    {railName(s)}
+                  </span>
+                  <span className="mt-0.5 block font-mono text-[10.5px] uppercase tracking-[0.12em] text-faint">
+                    {rankName(s)}
+                  </span>
                 </span>
                 {i === 0 && !s.taken && (
                   <span className="shrink-0 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-primary">
-                    most visible
+                    most seen
                   </span>
                 )}
                 {s.taken && (
@@ -250,27 +314,27 @@ export default function SponsorBooking() {
                 )}
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2">
-                <span className="tnum font-display text-[28px] leading-none text-primary">
-                  {usd(s.monthly_cents)}
+              <div className="mt-auto flex items-baseline justify-between gap-2 border-t border-hair pt-3">
+                <span className="flex items-baseline gap-1.5">
+                  <span
+                    className={[
+                      'tnum font-display text-[27px] leading-none',
+                      s.taken ? 'text-faint' : 'text-primary',
+                    ].join(' ')}
+                  >
+                    {usd(s.monthly_cents)}
+                  </span>
+                  <span className="font-mono text-[10.5px] text-faint">/ mo</span>
                 </span>
-                <span className="font-mono text-[11px] text-faint">/ month</span>
-              </div>
-
-              <div className="mt-2.5 inline-flex items-center gap-1 font-mono text-[10.5px] text-faint">
-                {s.taken ? (
-                  <>free again {freeDate(s.free_at) ?? 'soon'}</>
-                ) : (
-                  <>
-                    {isOpen ? 'hide' : 'book this slot'}
-                    <span
-                      className="material-symbols-outlined text-[13px] transition-transform"
-                      style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }}
-                    >
-                      expand_more
-                    </span>
-                  </>
-                )}
+                <span className="font-mono text-[10.5px] text-faint">
+                  {s.taken ? (
+                    <>free {freeDate(s.free_at) ?? 'soon'}</>
+                  ) : isOpen ? (
+                    'selected'
+                  ) : (
+                    <span className="transition-colors group-hover:text-primary">book &rarr;</span>
+                  )}
+                </span>
               </div>
             </button>
           );
@@ -278,23 +342,28 @@ export default function SponsorBooking() {
       </div>
 
       {open && (
-        <div className="rounded-xl border border-primary/40 bg-primary/[0.04] p-5 sm:p-6">
+        <div className="relative overflow-hidden rounded-2xl border border-primary/40 bg-primary/[0.035] p-5 sm:p-7">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent"
+          />
+
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-display text-[22px] leading-none text-on-surface">
               {positionLabel(open)}
             </h3>
             <button
               onClick={() => setOpenId(null)}
-              className="font-mono text-[11px] text-faint hover:text-on-surface"
+              className="font-mono text-[11px] text-faint transition-colors hover:text-on-surface"
             >
               close
             </button>
           </div>
 
-          <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_11rem]">
+          <div className="mt-6 grid gap-7 lg:grid-cols-[minmax(0,1fr)_11rem]">
             <div className="min-w-0">
               <div className="label">how many months</div>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {MONTH_CHOICES.map((m) => {
                   const active = months === m;
                   return (
@@ -303,16 +372,16 @@ export default function SponsorBooking() {
                       onClick={() => setMonths(m)}
                       aria-pressed={active}
                       className={[
-                        'rounded-lg border px-3.5 py-2 text-left transition-colors',
+                        'rounded-lg border px-3 py-2.5 text-left transition-all duration-150',
                         active
-                          ? 'border-primary bg-primary/10'
+                          ? 'border-primary bg-primary/10 shadow-lift'
                           : 'border-hair bg-card hover:border-hair-strong',
                       ].join(' ')}
                     >
-                      <span className="block font-mono text-[10px] uppercase tracking-wider text-faint">
+                      <span className="block font-mono text-[9.5px] uppercase tracking-[0.12em] text-faint">
                         {m === 1 ? '1 month' : `${m} months`}
                       </span>
-                      <span className="tnum text-[15px] font-semibold text-on-surface">
+                      <span className="tnum mt-0.5 block text-[15px] font-semibold text-on-surface">
                         {usd(open.monthly_cents * m)}
                       </span>
                     </button>
@@ -320,14 +389,14 @@ export default function SponsorBooking() {
                 })}
               </div>
 
-              <div className="label mt-6">your card</div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div className="label mt-7">your card</div>
+              <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value.slice(0, MAX_NAME))}
                   placeholder="Tool name"
                   aria-label="Tool name"
-                  className="rounded-lg border border-hair bg-card px-3 py-2 text-[13.5px] outline-none placeholder:text-faint focus:border-primary/50"
+                  className={field}
                 />
                 <input
                   value={url}
@@ -335,14 +404,14 @@ export default function SponsorBooking() {
                   placeholder="yoursite.com"
                   aria-label="Link"
                   inputMode="url"
-                  className="rounded-lg border border-hair bg-card px-3 py-2 text-[13.5px] outline-none placeholder:text-faint focus:border-primary/50"
+                  className={field}
                 />
                 <input
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value.slice(0, MAX_TAGLINE))}
                   placeholder="One line about what it does"
                   aria-label="One-line pitch"
-                  className="rounded-lg border border-hair bg-card px-3 py-2 text-[13.5px] outline-none placeholder:text-faint focus:border-primary/50 sm:col-span-2"
+                  className={`${field} sm:col-span-2`}
                 />
                 <input
                   value={email}
@@ -350,85 +419,65 @@ export default function SponsorBooking() {
                   placeholder="you@company.com — for the receipt"
                   aria-label="Email for the receipt"
                   inputMode="email"
-                  className="rounded-lg border border-hair bg-card px-3 py-2 text-[13.5px] outline-none placeholder:text-faint focus:border-primary/50 sm:col-span-2"
+                  className={`${field} sm:col-span-2`}
                 />
               </div>
-              <p className="mt-1.5 font-mono text-[10.5px] text-faint">
-                {MAX_TAGLINE - tagline.length} characters left on the pitch. Everything here can be
-                changed later — just reply to your receipt.
+              <p className="mt-2 font-mono text-[10.5px] text-faint">
+                {MAX_TAGLINE - tagline.length} characters left on the pitch · everything is
+                editable later
               </p>
 
-              <div className="label mt-6">what you get</div>
-              <ul className="mt-2 flex flex-col gap-2">
-                {[
-                  'Your logo, name and one line of pitch in this exact rail position.',
-                  'Shown on every content page — the list, each verdict, compare, graveyard, timeline.',
-                  'A direct link to your site, opened in a new tab.',
-                  'Visible on screens 1400px and wider, where the rails have room to sit.',
-                  'Labelled sponsored, always — and the link carries rel="sponsored".',
-                ].map((f) => (
-                  <li
-                    key={f}
-                    className="flex items-start gap-2 text-[13.5px] leading-relaxed text-on-surface-variant"
-                  >
-                    <span className="material-symbols-outlined mt-0.5 shrink-0 text-[15px] text-primary">
-                      check
+              <div className="mt-7 flex flex-wrap items-end justify-between gap-4 border-t border-hair pt-5">
+                <div>
+                  <div className="label">total</div>
+                  <div className="mt-1.5 flex items-baseline gap-2">
+                    <span className="tnum font-display text-[34px] leading-none text-primary">
+                      {usd(total)}
                     </span>
-                    {f}
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-6 rounded-lg border border-hair bg-card p-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <span className="font-mono text-[11.5px] text-on-surface-variant">
-                    {usd(open.monthly_cents)} × {months === 1 ? '1 month' : `${months} months`}
-                  </span>
-                  <span className="tnum font-display text-[26px] leading-none text-primary">
-                    {usd(total)}
-                  </span>
+                    <span className="font-mono text-[11px] text-faint">
+                      {usd(open.monthly_cents)} × {months === 1 ? '1 month' : `${months} months`}
+                    </span>
+                  </div>
+                  <p className="mt-2 font-mono text-[10.5px] leading-relaxed text-faint">
+                    Runs until {endDate(months)} · one charge, no renewal · tax added at checkout
+                  </p>
                 </div>
-                <p className="mt-1.5 font-mono text-[10.5px] leading-relaxed text-faint">
-                  One payment, no renewal. Runs from the moment it clears until {endDate(months)}.
-                  Any sales tax is added at checkout.
-                </p>
-              </div>
 
-              <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button
                   onClick={book}
                   disabled={!ready || busy}
-                  className="btn-primary !text-[13px] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="btn-primary !text-[13px] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <span className="material-symbols-outlined text-[16px]">
                     {busy ? 'hourglass_top' : 'bolt'}
                   </span>
                   {busy ? 'Opening checkout…' : `Pay ${usd(total)} and go live`}
                 </button>
-                <span className="font-mono text-[10.5px] text-faint">
-                  Secure checkout by Dodo Payments
-                </span>
               </div>
-              <p className="mt-3 max-w-prose font-mono text-[11px] leading-relaxed text-faint">
-                Your card appears in the rail as soon as the payment clears — usually within a few
-                seconds. Nobody has to approve it.
+              <p className="mt-3 font-mono text-[10.5px] text-faint">
+                Secure checkout by Dodo Payments. No account needed — your card is in the rail
+                seconds after the payment clears.
               </p>
             </div>
 
+            {/* Mirrors SponsorRailIsland's paid card exactly, so what a buyer
+                proofreads here is what the rail renders. */}
             <div className="lg:pt-1">
               <div className="label">live preview</div>
-              {/* Mirrors SponsorRailIsland's CARD exactly, min-height included, so
-                  what a buyer proofreads here is what the rail renders. */}
-              <div className="mt-2 flex min-h-36 w-44 flex-col gap-2 rounded-xl border border-hair bg-card p-4">
+              <div className="relative mt-2.5 flex w-44 flex-col gap-2 rounded-[13px] border border-hair bg-card p-3.5">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-hair-strong to-transparent"
+                />
                 <div className="flex w-full items-center gap-2">
-                  <span className="relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-hair bg-card text-[11px] font-semibold text-on-surface-variant">
+                  <span className="relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-[7px] bg-surface-container text-[10.5px] font-semibold text-on-surface-variant ring-1 ring-inset ring-hair">
                     {(name || '?').slice(0, 1).toUpperCase()}
                     {chain.length > 0 && (
                       <img
                         key={chain[0]}
                         src={chain[0]}
                         alt=""
-                        className="absolute inset-0 h-full w-full bg-card object-contain p-1"
+                        className="absolute inset-0 h-full w-full bg-card object-contain p-[3px]"
                         data-fallback={chain.slice(1).join('|')}
                         onError={(e) => {
                           const img = e.currentTarget;
@@ -444,19 +493,23 @@ export default function SponsorBooking() {
                       />
                     )}
                   </span>
-                  <span className="truncate text-[13px] font-semibold text-on-surface">
+                  <span className="truncate text-[12.5px] font-semibold tracking-[-0.01em] text-on-surface">
                     {name || 'Your tool'}
                   </span>
                 </div>
-                <p className="line-clamp-5 text-[11.5px] leading-relaxed text-on-surface-variant">
+                <p className="line-clamp-5 text-[11.5px] leading-[1.5] text-on-surface-variant">
                   {tagline || 'One short line about what it does.'}
                 </p>
-                <span className="mt-auto inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-wider text-faint">
-                  visit
-                  <span className="material-symbols-outlined text-[11px]">open_in_new</span>
+                <span className="mt-0.5 flex w-full items-center justify-between gap-2 border-t border-hair pt-2">
+                  <span className="truncate font-mono text-[10px] tracking-tight text-faint">
+                    {hostOf(cleanUrl)}
+                  </span>
+                  <span className="material-symbols-outlined shrink-0 text-[13px] text-faint">
+                    arrow_outward
+                  </span>
                 </span>
               </div>
-              <p className="mt-2 w-44 font-mono text-[10px] leading-relaxed text-faint">
+              <p className="mt-2.5 w-44 font-mono text-[10px] leading-relaxed text-faint">
                 Actual size, exactly as it appears in the rail.
               </p>
             </div>
