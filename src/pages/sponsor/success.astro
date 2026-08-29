@@ -1,0 +1,43 @@
+---
+// Where Dodo sends a buyer back to. The payment is already made by the time
+// anyone lands here; what this page does is wait for the webhook to flip the
+// booking to `active` and then say so, so nobody is left wondering whether the
+// slot actually went up.
+import Layout from '../../layouts/Layout.astro';
+import PageHero from '../../components/PageHero.astro';
+import SponsorSuccess from '../../components/SponsorSuccess.tsx';
+
+const SPONSOR_EMAIL = 'merisdabhi00@gmail.com';
+---
+
+<Layout
+  title="Booking confirmed · The Death of SaaS"
+  description="Your sponsor slot on The Death of SaaS."
+  noindex={true}
+  glow={false}
+>
+  <main class="w-full flex-1">
+    <PageHero
+      eyebrow="sponsor"
+      title="Thanks — your slot is going up"
+      lede="Payment received. Your card is being placed in the rail right now; this page updates by itself the moment it is live."
+    />
+
+    <div class="mx-auto max-w-content px-margin-mobile py-12 md:px-margin-desktop">
+      <SponsorSuccess client:load />
+
+      <div class="mt-10 rounded-xl border border-hair bg-card p-6">
+        <h2 class="label">changing anything later</h2>
+        <p class="mt-3 max-w-2xl text-[14px] leading-relaxed text-on-surface-variant">
+          Name, pitch or link can be swapped at any point in the run — reply to your Dodo receipt
+          or email <a href={`mailto:${SPONSOR_EMAIL}`} class="text-primary no-underline hover:underline">{SPONSOR_EMAIL}</a>
+          and it is changed the same day. The receipt is your invoice; nothing renews on its own.
+        </p>
+      </div>
+
+      <p class="mt-8 text-center font-mono text-[12px] text-faint">
+        <a href="/" class="text-primary no-underline hover:underline">Back to the archive &rarr;</a>
+      </p>
+    </div>
+  </main>
+</Layout>

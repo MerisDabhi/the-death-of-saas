@@ -132,7 +132,7 @@ How it fits together:
 /compare                side-by-side of up to four tools (?tools=a,b,c)
 /category/[slug]        per-category hub with kill rate + free replacements
 /killed-by/[company]    per-AI-company hub
-/about /submit /sponsor /404 /rss.xml /og/[slug].png
+/about /submit /sponsor /sponsor/success /404 /rss.xml /og/[slug].png
 /live                   public real-time visitor dashboard — the proof behind /sponsor
 ```
 
@@ -141,9 +141,85 @@ view can be linked or shared.
 
 ## Sponsorship
 
-Visit `/sponsor` for the available plans. Each **Book this slot** button opens the visitor's mail
-client with the plan name, price, and a ready-to-edit message. The contact address is defined at
-the top of `src/pages/sponsor.astro`.
+`/sponsor` is **self-serve and monthly**. A buyer picks a free slot, picks 1 / 3 / 6 / 12 months,
+types the card as it will appear, pays through Dodo Payments, and the card is in the rail seconds
+later. Nobody emails anybody and nobody approves anything.
+
+How a booking actually happens:
+
+1. **`SponsorBooking.tsx`** reads `sponsor_availability()` for live prices and availability, then
+   POSTs the form to the `sponsor-checkout` edge function and follows the checkout URL it returns.
+2. **`sponsor-checkout`** (`supabase/functions/sponsor-checkout/index.ts`) validates the form,
+   re-checks the slot is free, writes a `pending` row, and opens a Dodo checkout session. It reads
+   the price from `sponsor_slots`, never from the request — a run of N months is the slot's
+   one-month product bought at `quantity = N`, so the rate card lives in the database and nowhere
+   else.
+3. **`sponsor-webhook`** (`supabase/functions/sponsor-webhook/index.ts`) is the **only** place a
+   booking becomes `active`. It verifies the Standard Webhooks HMAC, fails closed with no signing
+   secret, guards against replay, and is idempotent so a retry cannot extend a run. It also handles
+   `refund.succeeded` — money back means the card comes down.
+4. **`/sponsor/success`** polls `sponsor_booking_status(uuid)` and flips from "placing your card" to
+   "live" by itself, because Dodo redirects the buyer back before the webhook has usually landed.
+
+Products are **one-time**, not subscriptions, so nobody is surprised by a renewal they did not ask
+for. A "month" is 30 days everywhere: in the Dodo product copy, in the webhook, and on the page.
+
+Data model:
+
+- `sponsor_slots` — six rows, one per rail position (three a side). `monthly_cents` is the whole
+  rate card — $54 / $42 / $30 / $24 / $18 / $15 a month, descending with prominence.
+  `dodo_monthly_id` is the Dodo product each slot is sold through. Three a side rather than four
+  **because a fourth card falls below the fold of the sticky rail on a 1400px laptop**, and a slot
+  nobody scrolls to is a slot nobody renews; adding a seventh is one insert plus one Dodo product.
+- `sponsor_bookings` — RLS on with **no policies**, because it holds buyer emails and payment ids.
+  Everything public goes through three SECURITY DEFINER RPCs: `sponsor_rail()` (card data for the
+  rails), `sponsor_availability()` (prices + what is free), and `sponsor_booking_status(uuid)`
+  (one booking, by the unguessable id its own buyer was handed). A partial unique index on
+  `slot_id where status = 'active'` is the real guard against double-selling a slot; a second one
+  on `dodo_payment_id` stops one payment ever buying two runs.
+- `expire_sponsor_bookings()` sweeps finished runs and abandoned checkouts. Both edge functions
+  call it before they touch availability, so a slot whose run ended an hour ago sells again
+  immediately.
+
+**Required secrets.** The two functions are deployed but inert until these are set:
+
+```bash
+supabase secrets set DODO_API_KEY=...            # Dodo dashboard → Developer → API keys
+supabase secrets set DODO_WEBHOOK_SECRET=whsec_... # Dodo dashboard → Webhooks → signing secret
+supabase secrets set SITE_URL=https://thedeathofsaas.com   # optional, this is the default
+```
+
+The webhook endpoint is registered in Dodo against
+`https://<project>.supabase.co/functions/v1/sponsor-webhook` for `payment.succeeded` and
+`refund.succeeded`. To rehearse the flow without money, set `DODO_API_BASE` to the Dodo test host.
+
+Changing a price is one `update` on `sponsor_slots.monthly_cents` **and** the matching Dodo
+product — they must agree, because the buyer is shown the database figure and charged the Dodo one.
+
+The rail's "from $X / month" hint on the open slot is baked in at build time by `getSlotPrices()`.
+If a build cannot reach Supabase that would leave it priceless until the next deploy, so
+`SponsorRailIsland` re-fetches `sponsor_availability()` in the browser — but **only when the
+build-time map came back empty**, since that component renders on every page of the site.
+
+The rail shows every sold card but **only one placeholder**, the cheapest open slot, with an
+"Advertise" link under it. Three empty boxes down one margin reads as an ad farm; one plus a link
+says the same thing and still sells.
+
+Each paid card carries a soft tint of its own so a column reads as distinct products rather than
+one box repeated. The hue comes from `hueFor()` / `railHues()` in `src/lib/sponsors.ts` and is fed
+to `.sponsor-card` in `global.css` as `--sponsor-hue` — a pastel wash on paper, a deep stain on the
+near-black canvas. Three things about it are deliberate:
+
+- It is **hashed from the domain, not sampled from the favicon**: the icon sources send no CORS
+  headers, so a canvas read of them taints and throws.
+- The palette **excludes red (340–40°) and green (120–170°)**. Red is `--c-killed` and green is
+  `--c-survived` and the brand accent, so either one would turn a paid placement into a verdict.
+- `railHues()` nudges a repeat to the next free tint, because with six hues two adjacent sponsors
+  collide about one time in six and two identically-washed cards are the sameness the tint exists
+  to break.
+
+Both `SponsorRailIsland` and the booking preview render the *same* markup, classes and hue, so what
+a buyer proofreads is what the rail ships.
 
 The stat band under the hero is **measured, not claimed**: `sponsor.astro` calls `live_stats(30)`
 at build time and prints page views, engaged sessions and countries, with a link to `/live` so a

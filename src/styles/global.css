@@ -278,6 +278,39 @@ body::before {
   .prose-editorial p + p {
     @apply mt-4;
   }
+
+  /* ---- sponsor rail card ----
+     Each paid card carries its own soft tint so a column of them reads as a
+     set of distinct products rather than a stack of identical boxes. The hue
+     is set per card as `--sponsor-hue` (derived from the domain, so it is
+     stable for a given sponsor); only lightness and chroma change between
+     themes — a pastel wash on paper, a deep stain on the near-black canvas.
+     Kept here rather than in the component because it is the one place a raw
+     colour is allowed to be built, and both themes have to be defined
+     together to stay in step. */
+  .sponsor-card {
+    --tint-surface: hsl(var(--sponsor-hue) 30% 11%);
+    --tint-edge: hsl(var(--sponsor-hue) 27% 22%);
+    --tint-tile: hsl(var(--sponsor-hue) 26% 15%);
+    background-color: var(--tint-surface);
+    border-color: var(--tint-edge);
+  }
+  .light .sponsor-card {
+    --tint-surface: hsl(var(--sponsor-hue) 76% 96.5%);
+    --tint-edge: hsl(var(--sponsor-hue) 46% 89%);
+    --tint-tile: hsl(var(--sponsor-hue) 60% 99%);
+  }
+  .sponsor-card:hover {
+    border-color: hsl(var(--sponsor-hue) 34% 30%);
+  }
+  .light .sponsor-card:hover {
+    border-color: hsl(var(--sponsor-hue) 44% 80%);
+  }
+  /* The logo sits on its own tile so a favicon with a transparent or white
+     background still reads as an app icon rather than a floating smudge. */
+  .sponsor-tile {
+    background-color: var(--tint-tile);
+  }
 }
 
 /* ---- fill-in-the-blank underscores in the hero headline ---- */

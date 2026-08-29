@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { RailSlot, SlotPrice } from '../lib/sponsors';
+import { railHues, type RailSlot, type SlotPrice } from '../lib/sponsors';
 
 /** Favicon chain, same three sources the rest of the site uses. */
 function railLogoSources(domain: string | null): string[] {
@@ -15,33 +15,34 @@ function railLogoSources(domain: string | null): string[] {
 
 function SponsorLogo({ domain, name }: { domain: string | null; name: string }) {
   const chain = railLogoSources(domain);
-  if (!chain.length) return null;
   return (
-    <span className="relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-hair bg-card text-[11px] font-semibold text-on-surface-variant">
+    <span className="sponsor-tile relative grid h-10 w-10 place-items-center overflow-hidden rounded-[11px] text-[14px] font-semibold text-on-surface-variant shadow-[0_1px_2px_rgb(0_0_0/0.14)] ring-1 ring-inset ring-black/[0.06]">
       {name.slice(0, 1).toUpperCase()}
-      <img
-        src={chain[0]}
-        alt=""
-        loading="lazy"
-        className="absolute inset-0 h-full w-full bg-card object-contain p-1"
-        data-fallback={chain.slice(1).join('|')}
-        onError={(e) => {
-          const img = e.currentTarget;
-          const rest = (img.dataset.fallback || '').split('|').filter(Boolean);
-          const i = Number(img.dataset.fbi || '0');
-          if (i < rest.length) {
-            img.dataset.fbi = String(i + 1);
-            img.src = rest[i];
-            return;
-          }
-          img.style.display = 'none';
-        }}
-      />
+      {chain.length > 0 && (
+        <img
+          src={chain[0]}
+          alt=""
+          loading="lazy"
+          className="sponsor-tile absolute inset-0 h-full w-full object-contain p-1.5"
+          data-fallback={chain.slice(1).join('|')}
+          onError={(e) => {
+            const img = e.currentTarget;
+            const rest = (img.dataset.fallback || '').split('|').filter(Boolean);
+            const i = Number(img.dataset.fbi || '0');
+            if (i < rest.length) {
+              img.dataset.fbi = String(i + 1);
+              img.src = rest[i];
+              return;
+            }
+            img.style.display = 'none';
+          }}
+        />
+      )}
     </span>
   );
 }
 
-const CARD = 'w-44 h-36 rounded-xl flex flex-col p-4 no-underline transition-all border';
+const usd = (cents: number) => `$${Math.round(cents / 100)}`;
 
 export default function SponsorRailIsland({
   side,
@@ -53,6 +54,7 @@ export default function SponsorRailIsland({
   prices: Record<number, SlotPrice>;
 }) {
   const [slots, setSlots] = useState<RailSlot[]>(initial);
+  const [rates, setRates] = useState(prices);
 
   // The site is a static build, so the server-rendered rail is a snapshot from
   // the last deploy. Re-read it once on mount so a slot bought since then shows
@@ -62,28 +64,61 @@ export default function SponsorRailIsland({
     const key = import.meta.env.PUBLIC_SUPABASE_ANON_KEY as string;
     if (!url || !key) return;
     let cancelled = false;
-    fetch(`${url}/rest/v1/rpc/sponsor_rail`, {
-      method: 'POST',
-      headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: '{}',
-    })
-      .then((r) => (r.ok ? r.json() : null))
+
+    const rpc = (name: string) =>
+      fetch(`${url}/rest/v1/rpc/${name}`, {
+        method: 'POST',
+        headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: '{}',
+      }).then((r) => (r.ok ? r.json() : null));
+
+    rpc('sponsor_rail')
       .then((rows) => {
         if (!cancelled && Array.isArray(rows) && rows.length) setSlots(rows as RailSlot[]);
       })
       .catch(() => {
         /* keep the build-time snapshot */
       });
+
+    // Prices are baked in at build time, so a build that could not reach
+    // Supabase would leave the open slot priceless until the next deploy.
+    // Only fetch when that actually happened — this runs on every page of the
+    // site, and the normal case already has the numbers.
+    if (Object.keys(prices).length === 0) {
+      rpc('sponsor_availability')
+        .then((rows) => {
+          if (cancelled || !Array.isArray(rows)) return;
+          const map: Record<number, SlotPrice> = {};
+          for (const r of rows as SlotPrice[]) map[r.slot_id] = r;
+          if (Object.keys(map).length) setRates(map);
+        })
+        .catch(() => {
+          /* the Advertise link still goes to /sponsor, which shows the price */
+        });
+    }
+
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [prices]);
 
   const mine = slots.filter((s) => s.rail === side).sort((a, b) => a.rank - b.rank);
   if (!mine.length) return null;
 
-  // Only the first unsold slot gets the loud pitch; the rest stay quiet.
-  const firstOpen = mine.find((s) => !s.name)?.slot_id;
+  const sold = mine.filter((s) => s.name && s.url);
+  const hues = railHues(sold.map((s) => s.logo_domain || s.name));
+
+  // One placeholder, never three. A column of empty boxes shouting for a buyer
+  // reads as an ad farm; the cheapest open slot on this rail is enough to say
+  // there is inventory, and the Advertise link underneath does the rest.
+  const openSlots = mine.filter((s) => !s.name);
+  const cheapestOpen = openSlots.reduce<RailSlot | null>((best, s) => {
+    const a = rates[s.slot_id]?.monthly_cents;
+    const b = best ? rates[best.slot_id]?.monthly_cents : undefined;
+    if (a === undefined) return best ?? s;
+    if (b === undefined) return s;
+    return a < b ? s : best;
+  }, null);
 
   return (
     <aside
@@ -91,69 +126,60 @@ export default function SponsorRailIsland({
       // sits just under 2xl, which hid the rails on the most common desktop
       // width there is. Below 1400 there is no honest room beside the content.
       className={[
-        'hidden min-[1400px]:flex flex-col gap-3 w-44 shrink-0 sticky top-24 self-start',
+        'hidden min-[1400px]:flex flex-col gap-2.5 w-44 shrink-0 sticky top-24 self-start',
         side === 'left' ? 'items-end' : 'items-start',
       ].join(' ')}
       aria-label={`${side} sponsor rail`}
     >
-      <span className="label">sponsored</span>
+      <div className="flex w-44 items-center gap-2">
+        <span className="label !tracking-[0.22em]">sponsored</span>
+        <span aria-hidden="true" className="h-px flex-1 bg-hair" />
+      </div>
 
-      {mine.map((s) => {
-        if (s.name && s.url) {
-          // Paid placement: rel="sponsored" keeps this an honest, declared ad link.
-          return (
-            <a
-              key={s.slot_id}
-              href={s.url}
-              target="_blank"
-              rel="sponsored noopener noreferrer"
-              className={`${CARD} group items-start justify-start gap-2.5 border-hair bg-card hover:border-hair-strong hover:shadow-lift`}
-            >
-              <div className="flex w-full items-center gap-2">
-                <SponsorLogo domain={s.logo_domain} name={s.name} />
-                <span className="truncate text-[13px] font-semibold text-on-surface">{s.name}</span>
-              </div>
-              <p className="line-clamp-3 text-left text-[11.5px] leading-relaxed text-on-surface-variant">
-                {s.tagline}
-              </p>
-              <span className="mt-auto inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-wider text-faint transition-colors group-hover:text-primary">
-                visit
-                <span className="material-symbols-outlined text-[11px]">open_in_new</span>
-              </span>
-            </a>
-          );
-        }
+      {sold.map((s, i) => (
+        // Paid placement: rel="sponsored" keeps this an honest, declared ad link.
+        <a
+          key={s.slot_id}
+          href={s.url!}
+          target="_blank"
+          rel="sponsored noopener noreferrer"
+          style={{ '--sponsor-hue': hues[i] } as React.CSSProperties}
+          className="sponsor-card group flex w-44 flex-col items-center gap-2.5 rounded-2xl border px-4 py-5 text-center no-underline transition-all duration-200 hover:-translate-y-px hover:shadow-lift"
+        >
+          <SponsorLogo domain={s.logo_domain} name={s.name!} />
+          <span className="max-w-full truncate text-[13.5px] font-semibold tracking-[-0.01em] text-on-surface">
+            {s.name}
+          </span>
+          <p className="w-full line-clamp-6 break-words text-[11.5px] leading-[1.5] text-on-surface-variant">
+            {s.tagline}
+          </p>
+        </a>
+      ))}
 
-        const price = prices[s.slot_id];
-        const accent = s.slot_id === firstOpen;
-        return (
-          <a
-            key={s.slot_id}
-            href="/sponsor"
-            className={[
-              CARD,
-              'items-center justify-center text-center gap-2',
-              accent
-                ? 'border-primary/40 bg-primary/[0.06] text-primary hover:bg-primary/10'
-                : 'border-dashed border-hair text-faint hover:border-hair-strong hover:text-on-surface-variant',
-            ].join(' ')}
-          >
-            <span className="material-symbols-outlined text-[20px]">
-              {accent ? 'campaign' : 'add'}
+      {cheapestOpen && (
+        <a
+          href="/sponsor"
+          className="group flex w-44 flex-col items-center gap-1 rounded-2xl border border-dashed border-hair px-4 py-4 text-center no-underline transition-colors duration-200 hover:border-hair-strong hover:bg-card"
+        >
+          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint transition-colors group-hover:text-on-surface-variant">
+            Your tool here
+          </span>
+          {rates[cheapestOpen.slot_id] && (
+            <span className="tnum font-mono text-[10.5px] text-faint">
+              from {usd(rates[cheapestOpen.slot_id].monthly_cents)}
+              <span className="opacity-60"> / month</span>
             </span>
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider">
-              {accent ? 'Your tool here' : 'Open slot'}
-            </span>
-            <span className="font-mono text-[10px] opacity-70">
-              {price
-                ? `From $${Math.round(price.weekly_cents / 100)} / week`
-                : accent
-                  ? 'Reach 40k builders'
-                  : 'Book a slot'}
-            </span>
-          </a>
-        );
-      })}
+          )}
+        </a>
+      )}
+
+      <a
+        href="/sponsor"
+        className="mt-0.5 inline-flex w-44 items-center justify-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-faint no-underline transition-colors hover:text-primary"
+      >
+        <span className="material-symbols-outlined text-[13px]">campaign</span>
+        Advertise
+      </a>
     </aside>
   );
 }
