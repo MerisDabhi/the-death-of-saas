@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { RailSlot, SlotPrice } from '../lib/sponsors';
+import { railHues, type RailSlot, type SlotPrice } from '../lib/sponsors';
 
 /** Favicon chain, same three sources the rest of the site uses. */
 function railLogoSources(domain: string | null): string[] {
@@ -15,16 +15,15 @@ function railLogoSources(domain: string | null): string[] {
 
 function SponsorLogo({ domain, name }: { domain: string | null; name: string }) {
   const chain = railLogoSources(domain);
-  const initial = name.slice(0, 1).toUpperCase();
   return (
-    <span className="relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-[7px] bg-surface-container text-[10.5px] font-semibold text-on-surface-variant ring-1 ring-inset ring-hair">
-      {initial}
+    <span className="sponsor-tile relative grid h-10 w-10 place-items-center overflow-hidden rounded-[11px] text-[14px] font-semibold text-on-surface-variant shadow-[0_1px_2px_rgb(0_0_0/0.14)] ring-1 ring-inset ring-black/[0.06]">
+      {name.slice(0, 1).toUpperCase()}
       {chain.length > 0 && (
         <img
           src={chain[0]}
           alt=""
           loading="lazy"
-          className="absolute inset-0 h-full w-full bg-card object-contain p-[3px]"
+          className="sponsor-tile absolute inset-0 h-full w-full object-contain p-1.5"
           data-fallback={chain.slice(1).join('|')}
           onError={(e) => {
             const img = e.currentTarget;
@@ -40,20 +39,6 @@ function SponsorLogo({ domain, name }: { domain: string | null; name: string }) 
         />
       )}
     </span>
-  );
-}
-
-/**
- * A hairline that fades out at both ends, sitting on the card's top edge.
- * Cheap, but it is most of what separates a card that looks moulded from a
- * card that looks like a div with a border.
- */
-function TopGloss() {
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-hair-strong to-transparent"
-    />
   );
 }
 
@@ -96,7 +81,7 @@ export default function SponsorRailIsland({
       });
 
     // Prices are baked in at build time, so a build that could not reach
-    // Supabase would leave every open slot priceless until the next deploy.
+    // Supabase would leave the open slot priceless until the next deploy.
     // Only fetch when that actually happened — this runs on every page of the
     // site, and the normal case already has the numbers.
     if (Object.keys(prices).length === 0) {
@@ -108,7 +93,7 @@ export default function SponsorRailIsland({
           if (Object.keys(map).length) setRates(map);
         })
         .catch(() => {
-          /* the slot still links to /sponsor, which shows the price */
+          /* the Advertise link still goes to /sponsor, which shows the price */
         });
     }
 
@@ -120,10 +105,20 @@ export default function SponsorRailIsland({
   const mine = slots.filter((s) => s.rail === side).sort((a, b) => a.rank - b.rank);
   if (!mine.length) return null;
 
-  // Only the topmost unsold slot makes a pitch. The rest stay almost silent —
-  // three shouting placeholders down one edge reads as an ad farm, not a
-  // sponsorship.
-  const firstOpen = mine.find((s) => !s.name)?.slot_id;
+  const sold = mine.filter((s) => s.name && s.url);
+  const hues = railHues(sold.map((s) => s.logo_domain || s.name));
+
+  // One placeholder, never three. A column of empty boxes shouting for a buyer
+  // reads as an ad farm; the cheapest open slot on this rail is enough to say
+  // there is inventory, and the Advertise link underneath does the rest.
+  const openSlots = mine.filter((s) => !s.name);
+  const cheapestOpen = openSlots.reduce<RailSlot | null>((best, s) => {
+    const a = rates[s.slot_id]?.monthly_cents;
+    const b = best ? rates[best.slot_id]?.monthly_cents : undefined;
+    if (a === undefined) return best ?? s;
+    if (b === undefined) return s;
+    return a < b ? s : best;
+  }, null);
 
   return (
     <aside
@@ -141,74 +136,50 @@ export default function SponsorRailIsland({
         <span aria-hidden="true" className="h-px flex-1 bg-hair" />
       </div>
 
-      {mine.map((s) => {
-        if (s.name && s.url) {
-          // Paid placement: rel="sponsored" keeps this an honest, declared ad link.
-          return (
-            <a
-              key={s.slot_id}
-              href={s.url}
-              target="_blank"
-              rel="sponsored noopener noreferrer"
-              className="group relative flex w-44 flex-col gap-2 rounded-[13px] border border-hair bg-card p-3.5 no-underline transition-all duration-200 hover:-translate-y-px hover:border-hair-strong hover:shadow-lift"
-            >
-              <TopGloss />
+      {sold.map((s, i) => (
+        // Paid placement: rel="sponsored" keeps this an honest, declared ad link.
+        <a
+          key={s.slot_id}
+          href={s.url!}
+          target="_blank"
+          rel="sponsored noopener noreferrer"
+          style={{ '--sponsor-hue': hues[i] } as React.CSSProperties}
+          className="sponsor-card group flex w-44 flex-col items-center gap-2.5 rounded-2xl border px-4 py-5 text-center no-underline transition-all duration-200 hover:-translate-y-px hover:shadow-lift"
+        >
+          <SponsorLogo domain={s.logo_domain} name={s.name!} />
+          <span className="max-w-full truncate text-[13.5px] font-semibold tracking-[-0.01em] text-on-surface">
+            {s.name}
+          </span>
+          <p className="w-full line-clamp-6 break-words text-[11.5px] leading-[1.5] text-on-surface-variant">
+            {s.tagline}
+          </p>
+        </a>
+      ))}
 
-              <div className="flex w-full items-center gap-2">
-                <SponsorLogo domain={s.logo_domain} name={s.name} />
-                <span className="truncate text-[12.5px] font-semibold tracking-[-0.01em] text-on-surface">
-                  {s.name}
-                </span>
-              </div>
-
-              <p className="line-clamp-5 text-left text-[11.5px] leading-[1.5] text-on-surface-variant">
-                {s.tagline}
-              </p>
-
-              <span className="mt-0.5 flex w-full items-center justify-between gap-2 border-t border-hair pt-2">
-                <span className="truncate font-mono text-[10px] tracking-tight text-faint transition-colors group-hover:text-on-surface-variant">
-                  {s.logo_domain}
-                </span>
-                <span className="material-symbols-outlined shrink-0 text-[13px] text-faint transition-all duration-200 group-hover:translate-x-px group-hover:text-primary">
-                  arrow_outward
-                </span>
-              </span>
-            </a>
-          );
-        }
-
-        const price = rates[s.slot_id];
-        const lead = s.slot_id === firstOpen;
-
-        return (
-          <a
-            key={s.slot_id}
-            href="/sponsor"
-            className={[
-              'group relative flex w-44 flex-col items-center justify-center gap-1 rounded-[13px]',
-              'border border-dashed px-3 py-3.5 text-center no-underline transition-all duration-200',
-              lead
-                ? 'border-primary/30 bg-primary/[0.035] hover:border-primary/55 hover:bg-primary/[0.07]'
-                : 'border-hair hover:border-hair-strong hover:bg-card',
-            ].join(' ')}
-          >
-            <span
-              className={[
-                'font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em]',
-                lead ? 'text-primary' : 'text-faint transition-colors group-hover:text-on-surface-variant',
-              ].join(' ')}
-            >
-              {lead ? 'Your tool here' : 'Open slot'}
+      {cheapestOpen && (
+        <a
+          href="/sponsor"
+          className="group flex w-44 flex-col items-center gap-1 rounded-2xl border border-dashed border-hair px-4 py-4 text-center no-underline transition-colors duration-200 hover:border-hair-strong hover:bg-card"
+        >
+          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint transition-colors group-hover:text-on-surface-variant">
+            Your tool here
+          </span>
+          {rates[cheapestOpen.slot_id] && (
+            <span className="tnum font-mono text-[10.5px] text-faint">
+              from {usd(rates[cheapestOpen.slot_id].monthly_cents)}
+              <span className="opacity-60"> / month</span>
             </span>
-            {price && (
-              <span className="tnum font-mono text-[10.5px] text-faint">
-                {usd(price.monthly_cents)}
-                <span className="opacity-60"> / month</span>
-              </span>
-            )}
-          </a>
-        );
-      })}
+          )}
+        </a>
+      )}
+
+      <a
+        href="/sponsor"
+        className="mt-0.5 inline-flex w-44 items-center justify-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-faint no-underline transition-colors hover:text-primary"
+      >
+        <span className="material-symbols-outlined text-[13px]">campaign</span>
+        Advertise
+      </a>
     </aside>
   );
 }

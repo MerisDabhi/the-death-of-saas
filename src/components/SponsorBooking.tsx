@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { hueFor } from '../lib/sponsors';
 
 /**
  * The whole sponsor flow, start to finish: pick a slot, pick how many months,
@@ -460,57 +461,47 @@ export default function SponsorBooking() {
               </p>
             </div>
 
-            {/* Mirrors SponsorRailIsland's paid card exactly, so what a buyer
-                proofreads here is what the rail renders. */}
+            {/* Mirrors SponsorRailIsland's paid card exactly — same classes,
+                same tint, same size — so what a buyer proofreads here is what
+                the rail renders. */}
             <div className="lg:pt-1">
               <div className="label">live preview</div>
-              <div className="relative mt-2.5 flex w-44 flex-col gap-2 rounded-[13px] border border-hair bg-card p-3.5">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-hair-strong to-transparent"
-                />
-                <div className="flex w-full items-center gap-2">
-                  <span className="relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-[7px] bg-surface-container text-[10.5px] font-semibold text-on-surface-variant ring-1 ring-inset ring-hair">
-                    {(name || '?').slice(0, 1).toUpperCase()}
-                    {chain.length > 0 && (
-                      <img
-                        key={chain[0]}
-                        src={chain[0]}
-                        alt=""
-                        className="absolute inset-0 h-full w-full bg-card object-contain p-[3px]"
-                        data-fallback={chain.slice(1).join('|')}
-                        onError={(e) => {
-                          const img = e.currentTarget;
-                          const rest = (img.dataset.fallback || '').split('|').filter(Boolean);
-                          const i = Number(img.dataset.fbi || '0');
-                          if (i < rest.length) {
-                            img.dataset.fbi = String(i + 1);
-                            img.src = rest[i];
-                            return;
-                          }
-                          img.style.display = 'none';
-                        }}
-                      />
-                    )}
-                  </span>
-                  <span className="truncate text-[12.5px] font-semibold tracking-[-0.01em] text-on-surface">
-                    {name || 'Your tool'}
-                  </span>
-                </div>
-                <p className="line-clamp-5 text-[11.5px] leading-[1.5] text-on-surface-variant">
+              <div
+                style={{ '--sponsor-hue': hueFor(hostOf(cleanUrl), name) } as React.CSSProperties}
+                className="sponsor-card mt-2.5 flex w-44 flex-col items-center gap-2.5 rounded-2xl border px-4 py-5 text-center"
+              >
+                <span className="sponsor-tile relative grid h-10 w-10 place-items-center overflow-hidden rounded-[11px] text-[14px] font-semibold text-on-surface-variant shadow-[0_1px_2px_rgb(0_0_0/0.14)] ring-1 ring-inset ring-black/[0.06]">
+                  {(name || '?').slice(0, 1).toUpperCase()}
+                  {chain.length > 0 && (
+                    <img
+                      key={chain[0]}
+                      src={chain[0]}
+                      alt=""
+                      className="sponsor-tile absolute inset-0 h-full w-full object-contain p-1.5"
+                      data-fallback={chain.slice(1).join('|')}
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        const rest = (img.dataset.fallback || '').split('|').filter(Boolean);
+                        const i = Number(img.dataset.fbi || '0');
+                        if (i < rest.length) {
+                          img.dataset.fbi = String(i + 1);
+                          img.src = rest[i];
+                          return;
+                        }
+                        img.style.display = 'none';
+                      }}
+                    />
+                  )}
+                </span>
+                <span className="max-w-full truncate text-[13.5px] font-semibold tracking-[-0.01em] text-on-surface">
+                  {name || 'Your tool'}
+                </span>
+                <p className="w-full line-clamp-6 break-words text-[11.5px] leading-[1.5] text-on-surface-variant">
                   {tagline || 'One short line about what it does.'}
                 </p>
-                <span className="mt-0.5 flex w-full items-center justify-between gap-2 border-t border-hair pt-2">
-                  <span className="truncate font-mono text-[10px] tracking-tight text-faint">
-                    {hostOf(cleanUrl)}
-                  </span>
-                  <span className="material-symbols-outlined shrink-0 text-[13px] text-faint">
-                    arrow_outward
-                  </span>
-                </span>
               </div>
               <p className="mt-2.5 w-44 font-mono text-[10px] leading-relaxed text-faint">
-                Actual size, exactly as it appears in the rail.
+                Actual size, as it appears in the rail. The tint is picked from your domain.
               </p>
             </div>
           </div>

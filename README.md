@@ -196,10 +196,30 @@ The webhook endpoint is registered in Dodo against
 Changing a price is one `update` on `sponsor_slots.monthly_cents` **and** the matching Dodo
 product — they must agree, because the buyer is shown the database figure and charged the Dodo one.
 
-The rail's "$X / month" hint on an open slot is baked in at build time by `getSlotPrices()`. If a
-build cannot reach Supabase that would leave every open slot priceless until the next deploy, so
+The rail's "from $X / month" hint on the open slot is baked in at build time by `getSlotPrices()`.
+If a build cannot reach Supabase that would leave it priceless until the next deploy, so
 `SponsorRailIsland` re-fetches `sponsor_availability()` in the browser — but **only when the
 build-time map came back empty**, since that component renders on every page of the site.
+
+The rail shows every sold card but **only one placeholder**, the cheapest open slot, with an
+"Advertise" link under it. Three empty boxes down one margin reads as an ad farm; one plus a link
+says the same thing and still sells.
+
+Each paid card carries a soft tint of its own so a column reads as distinct products rather than
+one box repeated. The hue comes from `hueFor()` / `railHues()` in `src/lib/sponsors.ts` and is fed
+to `.sponsor-card` in `global.css` as `--sponsor-hue` — a pastel wash on paper, a deep stain on the
+near-black canvas. Three things about it are deliberate:
+
+- It is **hashed from the domain, not sampled from the favicon**: the icon sources send no CORS
+  headers, so a canvas read of them taints and throws.
+- The palette **excludes red (340–40°) and green (120–170°)**. Red is `--c-killed` and green is
+  `--c-survived` and the brand accent, so either one would turn a paid placement into a verdict.
+- `railHues()` nudges a repeat to the next free tint, because with six hues two adjacent sponsors
+  collide about one time in six and two identically-washed cards are the sameness the tint exists
+  to break.
+
+Both `SponsorRailIsland` and the booking preview render the *same* markup, classes and hue, so what
+a buyer proofreads is what the rail ships.
 
 The stat band under the hero is **measured, not claimed**: `sponsor.astro` calls `live_stats(30)`
 at build time and prints page views, engaged sessions and countries, with a link to `/live` so a
