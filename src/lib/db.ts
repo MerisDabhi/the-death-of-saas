@@ -20,6 +20,8 @@ interface Row {
   backstory: string;
   source_url: string | null;
   domain: string | null;
+  /** optional hand-written verdict reason; absent until the column is added */
+  verdict_reason?: string | null;
   alternatives: App['alternatives'];
 }
 
@@ -43,6 +45,7 @@ function mapRow(r: Row): App {
     alternatives: r.alternatives ?? [],
     domain: r.domain,
     sourceUrl: r.source_url,
+    reason: r.verdict_reason ?? null,
   };
 }
 

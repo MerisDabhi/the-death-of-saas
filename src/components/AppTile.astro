@@ -1,9 +1,11 @@
 ---
 import { VERDICT_META, logoUrl, logoFallbackChain, type App } from '../data/apps';
+import { verdictCase } from '../lib/verdict';
 import Verdict from './Verdict.astro';
 interface Props { app: App; showTagline?: boolean }
 const { app, showTagline = true } = Astro.props as Props;
 const v = VERDICT_META[app.verdict];
+const why = verdictCase(app);
 const logo = logoUrl(app.domain);
 ---
 
@@ -40,8 +42,12 @@ const logo = logoUrl(app.domain);
     </div>
     <Verdict v={app.verdict} />
   </div>
-  {showTagline && <p class="clamp-3 text-[13px] leading-relaxed text-on-surface-variant">{app.tagline}</p>}
-  <div class="mt-auto flex items-center justify-between border-t border-hair pt-3 font-mono text-[11px] text-faint">
+  {showTagline && <p class="clamp-2 text-[13px] leading-relaxed text-on-surface-variant">{app.tagline}</p>}
+  <div class="mt-auto rounded-lg border border-hair bg-surface-container-low p-3">
+    <div class="label !text-[9px]">why</div>
+    <p class="clamp-4 mt-1 text-[12.5px] leading-snug text-on-surface-variant">{why.consequence}</p>
+  </div>
+  <div class="flex items-center justify-between border-t border-hair pt-3 font-mono text-[11px] text-faint">
     <span>{app.company} · {app.date.slice(0, 7)}</span>
     <span class="tnum">{app.price === 0 ? 'free' : `$${app.price}/mo`}</span>
   </div>

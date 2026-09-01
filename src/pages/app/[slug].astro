@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import Verdict from '../../components/Verdict.astro';
+import VerdictWhy from '../../components/VerdictWhy.astro';
 import SponsorRail from '../../components/SponsorRail.astro';
 import VoteButton from '../../components/VoteButton.tsx';
 import {
@@ -11,6 +12,7 @@ import {
   type App,
 } from '../../data/apps';
 import { getApps } from '../../lib/db';
+import { verdictCase } from '../../lib/verdict';
 
 export async function getStaticPaths() {
   const apps = await getApps();
@@ -20,6 +22,17 @@ export async function getStaticPaths() {
 const { app, apps } = Astro.props as { app: App; apps: App[] };
 const v = VERDICT_META[app.verdict];
 const co = COMPANY_META[app.company];
+const why = verdictCase(app);
+const companyHref = `/killed-by/${co?.slug ?? slugify(app.company)}`;
+// /submit reads these to open in "challenge a verdict" mode, pre-filled, so a
+// reader who disagrees never has to retype what the entry already knows.
+const challengeHref =
+  `/submit?challenge=${app.slug}` +
+  `&tool=${encodeURIComponent(app.name)}` +
+  `&verdict=${app.verdict}` +
+  `&cat=${encodeURIComponent(app.category)}` +
+  `&co=${encodeURIComponent(app.company)}` +
+  `&price=${app.price}`;
 const logo = logoUrl(app.domain);
 
 const dateFmt = new Date(app.date).toLocaleDateString('en-US', {
@@ -48,12 +61,25 @@ const jsonLd = {
   description: app.tagline,
   offers: { '@type': 'Offer', price: app.price, priceCurrency: 'USD' },
   ...(app.domain ? { url: `https://${app.domain}` } : {}),
+  review: {
+    '@type': 'Review',
+    name: `Can AI replace ${app.name}? — ${v.label}`,
+    reviewBody: why.reason,
+    reviewRating: {
+      '@type': 'Rating',
+      ratingValue: app.verdict === 'KILLED' ? 1 : app.verdict === 'WOUNDED' ? 2 : 3,
+      worstRating: 1,
+      bestRating: 3,
+      alternateName: v.label,
+    },
+    author: { '@type': 'Organization', name: 'The Death of SaaS' },
+  },
 };
 ---
 
 <Layout
   title={`Can AI replace ${app.name}? — ${v.label} · The Death of SaaS`}
-  description={app.tagline}
+  description={`${v.label} — ${why.reason}`}
   image={`/og/${app.slug}.png`}
   jsonLd={jsonLd}
   glow={false}
@@ -119,20 +145,13 @@ const jsonLd = {
         {app.tagline}
       </p>
 
-      <!-- verdict callout -->
-      <div
-        class="mt-7 rounded-xl border p-5"
-        style={`border-color: rgb(${v.cssVar} / 0.28); background: rgb(${v.cssVar} / 0.06)`}
-      >
-        <div class="label" style={`color: rgb(${v.cssVar})`}>the verdict</div>
-        <p class="mt-2 text-[14.5px] leading-relaxed text-on-surface-variant">{v.blurb}</p>
-      </div>
+      <VerdictWhy app={app} companyHref={companyHref} challengeHref={challengeHref} />
 
       <!-- fact grid -->
       <dl class="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-hair bg-hair sm:grid-cols-4">
         {
           [
-            ['Threatened by', app.company, `/killed-by/${co?.slug ?? slugify(app.company)}`],
+            ['Threatened by', app.company, companyHref],
             ['Since', dateFmt, null],
             ['List price', app.price === 0 ? 'free' : `$${app.price}/mo`, null],
             ['Per year', app.price === 0 ? '—' : `$${yearly.toLocaleString()}`, null],
@@ -152,42 +171,6 @@ const jsonLd = {
           ))
         }
       </dl>
-
-      <!-- what replaced it -->
-      <section class="mt-11">
-        <h2 class="font-display text-[26px] leading-none text-on-surface">What replaced it</h2>
-        <div class="mt-4 flex items-start gap-4 rounded-xl border border-hair bg-card p-5">
-          <span
-            class="material-symbols-outlined mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[18px]"
-            style={`color:${co?.color ?? '#98A1AE'}; background:${co?.color ?? '#98A1AE'}1a`}
-            >bolt</span
-          >
-          <div>
-            <div class="text-[15px] font-medium text-on-surface">
-              <a
-                href={`/killed-by/${co?.slug ?? slugify(app.company)}`}
-                class="no-underline hover:text-primary">{app.company}</a
-              >
-              <span class="text-faint"> — {dateFmt}</span>
-            </div>
-            <p class="mt-1.5 text-[14.5px] leading-relaxed text-on-surface-variant">{app.threat}</p>
-            {
-              app.sourceUrl && (
-                <a
-                  href={app.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="mt-3 inline-flex items-center gap-1.5 font-mono text-[11px] text-primary no-underline hover:underline"
-                >
-                  <span class="material-symbols-outlined text-[14px]">receipt_long</span>
-                  read the announcement
-                  <span class="material-symbols-outlined text-[13px]">open_in_new</span>
-                </a>
-              )
-            }
-          </div>
-        </div>
-      </section>
 
       <!-- backstory -->
       <section class="mt-11">
@@ -267,7 +250,12 @@ const jsonLd = {
       <!-- vote + links -->
       <section class="mt-11 flex flex-wrap items-center gap-4 border-t border-hair pt-7">
         <VoteButton slug={app.slug} initial={app.votes} client:visible />
-        <span class="font-mono text-[11px] text-faint">Agree with the verdict? Cast a vote.</span>
+        <span class="font-mono text-[11px] text-faint">
+          Agree with the verdict? Cast a vote —
+          <a href={challengeHref} class="text-on-surface-variant no-underline hover:text-on-surface">
+            or tell us why it is wrong
+          </a>.
+        </span>
         <div class="ml-auto flex items-center gap-3">
           <a
             href={`/compare?tools=${app.slug}`}

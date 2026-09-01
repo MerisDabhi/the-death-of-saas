@@ -25,7 +25,8 @@ const cols = [
   {
     title: 'Site',
     links: [
-      { label: 'About the verdicts', href: '/about' },
+      { label: 'How verdicts are decided', href: '/methodology' },
+      { label: 'About this archive', href: '/about' },
       { label: 'Submit a casualty', href: '/submit' },
       { label: 'Sponsor', href: '/sponsor' },
       { label: 'RSS feed', href: '/rss.xml' },
@@ -82,7 +83,10 @@ const cols = [
     >
       <span>© {year} The Death of SaaS — an opinionated casualty archive.</span>
       <span>
-        Verdicts are editorial, not financial advice. Prices change; so do moats.
+        Verdicts are editorial, not financial advice — every one of them
+        <a href="/methodology" class="text-on-surface-variant no-underline hover:text-on-surface">
+          shows its reasoning</a
+        >. Prices change; so do moats.
       </span>
     </div>
   </div>

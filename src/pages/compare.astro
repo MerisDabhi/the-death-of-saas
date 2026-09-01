@@ -26,6 +26,8 @@ const slim = apps.map((a) => ({
   alternatives: a.alternatives,
   domain: a.domain,
   sourceUrl: null,
+  // carried so an editor-written reason survives the trim to the client island
+  reason: a.reason ?? null,
 }));
 
 const pairs = [

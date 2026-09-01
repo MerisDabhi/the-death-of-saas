@@ -1,0 +1,153 @@
+---
+/**
+ * "Why this verdict" — the reasoning panel on every tool page.
+ *
+ * This replaces the old callout, which printed the same three sentences for
+ * every KILLED tool and so read as reasoning while carrying none. Everything
+ * here is specific to the tool: the launch that did the damage, how much of the
+ * job it covers, whether a free path exists, and what the call is worth. The
+ * footer says plainly whether the sentence was written by an editor or composed
+ * from the recorded fields, and links to /methodology.
+ */
+import { VERDICT_META, type App } from '../data/apps';
+import { verdictCase } from '../lib/verdict';
+import Verdict from './Verdict.astro';
+
+interface Props {
+  app: App;
+  companyHref: string;
+  /** /submit in "challenge a verdict" mode, pre-filled with this tool */
+  challengeHref: string;
+}
+const { app, companyHref, challengeHref } = Astro.props as Props;
+const c = verdictCase(app);
+const m = VERDICT_META[app.verdict];
+
+// The word carries the state, not the colour or the glyph: Material Symbols
+// stay hidden until the icon font is confirmed loaded, and colour alone is not
+// an accessible signal.
+const STATE = {
+  pass: { mark: '✓', color: 'var(--c-primary)' },
+  partial: { mark: '~', color: 'var(--c-wounded)' },
+  fail: { mark: '×', color: 'var(--c-on-surface-variant)' },
+  unknown: { mark: '–', color: 'var(--c-faint)' },
+} as const;
+
+const evidence = [
+  { ok: c.evidence.source, label: 'announcement linked' },
+  { ok: c.evidence.freePath, label: 'free replacement listed' },
+  { ok: c.evidence.alternatives, label: 'two or more escape hatches' },
+];
+---
+
+<section
+  id="why"
+  class="mt-7 scroll-mt-24 overflow-hidden rounded-xl border"
+  style={`border-color: rgb(${m.cssVar} / 0.28)`}
+  aria-labelledby="why-heading"
+>
+  <!-- the answer + what to do about it -->
+  <div class="p-5 sm:p-6" style={`background: rgb(${m.cssVar} / 0.06)`}>
+    <div class="flex flex-wrap items-center gap-3">
+      <Verdict v={app.verdict} size="md" />
+      <h2 id="why-heading" class="label !text-on-surface-variant">
+        why this verdict
+      </h2>
+    </div>
+
+    <p class="mt-4 font-display text-[21px] leading-snug text-on-surface">{c.action}</p>
+    <p class="mt-2 max-w-prose text-[14.5px] leading-relaxed text-on-surface-variant">
+      {c.consequence}
+    </p>
+  </div>
+
+  <!-- the four criteria, applied to this tool -->
+  <dl class="grid gap-px bg-hair sm:grid-cols-2">
+    {
+      c.checks.map((check) => {
+        const s = STATE[check.state];
+        return (
+          <div class="bg-card p-4 sm:p-5">
+            <div class="flex items-start gap-2.5">
+              <span
+                class="mt-px w-3.5 shrink-0 text-center font-mono text-[13px] leading-5"
+                style={`color: rgb(${s.color})`}
+                aria-hidden="true"
+              >
+                {s.mark}
+              </span>
+              <div class="min-w-0">
+                <dt class="flex flex-wrap items-center gap-2 text-[13.5px] font-medium text-on-surface">
+                  {check.label}
+                  <span
+                    class="rounded-full px-1.5 py-px font-mono text-[9px] uppercase tracking-wider"
+                    style={`color: rgb(${s.color}); background: rgb(${s.color} / 0.12)`}
+                  >
+                    {check.word}
+                  </span>
+                  {check.editorial && (
+                    <span class="rounded-full border border-hair px-1.5 py-px font-mono text-[9px] uppercase tracking-wider text-faint">
+                      editorial call
+                    </span>
+                  )}
+                </dt>
+                <dd class="mt-1 text-[13px] leading-relaxed text-on-surface-variant">
+                  {check.detail}
+                </dd>
+                {check.key === 'replacement' && (
+                  <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px]">
+                    {app.sourceUrl && (
+                      <a
+                        href={app.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-primary no-underline hover:underline"
+                      >
+                        read the announcement ↗
+                      </a>
+                    )}
+                    <a href={companyHref} class="text-on-surface-variant no-underline hover:text-on-surface">
+                      other {app.company} casualties →
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })
+    }
+  </dl>
+
+  <!-- provenance: where the sentence above came from, and how to argue with it -->
+  <div class="flex flex-col gap-3 border-t border-hair bg-card px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[10.5px] text-faint">
+      <span>
+        {c.source === 'editorial' ? 'Reason written by an editor' : 'Reason composed from the fields above'}
+      </span>
+      {
+        evidence.map((e) => (
+          <span
+            class="inline-flex items-center gap-1"
+            style={e.ok ? 'color: rgb(var(--c-on-surface-variant))' : ''}
+          >
+            <span aria-hidden="true">{e.ok ? '✓' : '–'}</span>
+            <span class="sr-only">{e.ok ? 'recorded:' : 'missing:'}</span>
+            {e.label}
+          </span>
+        ))
+      }
+    </div>
+    <div class="flex shrink-0 items-center gap-3 font-mono text-[11px]">
+      <a href="/methodology" class="text-on-surface-variant no-underline hover:text-on-surface">
+        how we decide
+      </a>
+      <a
+        href={challengeHref}
+        class="text-primary no-underline hover:underline"
+      >
+        challenge this verdict
+      </a>
+    </div>
+  </div>
+</section>

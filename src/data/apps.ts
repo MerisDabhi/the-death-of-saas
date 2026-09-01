@@ -103,6 +103,12 @@ export interface App {
   domain?: string | null;
   /** link to the launch/announcement that backs the verdict */
   sourceUrl?: string | null;
+  /**
+   * Hand-written one-line reason for the verdict. Optional: when it is absent
+   * `verdictCase()` composes a sentence from the fields above instead, and the
+   * UI labels which of the two the reader is looking at. See src/lib/verdict.ts.
+   */
+  reason?: string | null;
 }
 
 /** Reduce a stored domain to a bare hostname the icon services can resolve. */

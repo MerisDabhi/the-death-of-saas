@@ -48,6 +48,69 @@ Rules of thumb when extending it:
 - Material Symbols icons are hidden until the icon font is confirmed loaded (`html.icons-ready`),
   so a blocked or slow font never flashes raw ligature text.
 
+## Verdicts and their reasoning
+
+A verdict is a label; on its own it is worth no more than the marketing copy it
+replaces. So nothing on this site prints a verdict without the reason for it.
+
+`src/lib/verdict.ts` is the single source of that reasoning. `verdictCase(app)`
+returns everything the UI needs:
+
+| field | what it is |
+| --- | --- |
+| `answer` | `YES` / `KINDA` / `NOT REALLY` |
+| `action` | what to do about it — "Cancel it — switch to ChatGPT" |
+| `mechanism` | the named launch as its own sentence |
+| `consequence` | what that launch means for this subscription — **stands alone** |
+| `reason` | `mechanism` + `consequence`, the full sentence |
+| `checks[]` | the four published criteria applied to this tool |
+| `evidence` | which of announcement link / free replacement / 2+ hatches this entry has |
+| `source` | `'editorial'` if a human wrote it, `'derived'` if it was composed |
+
+Two rules govern that module, and both matter more than the prose reading well:
+
+1. **Never invent a fact.** Every clause is assembled from fields the row already
+   carries. A missing field makes the sentence shorter, never vaguer.
+2. **Say where the sentence came from.** `App.reason` (Supabase column
+   `verdict_reason`, see `supabase/verdict-reason.sql`) is a hand-written
+   override; when it is null the sentence is composed, and the tool page and
+   `/methodology` both say which the reader is looking at.
+
+`threat` is a mix of noun phrases ("Assistants API + native RAG") and full
+clauses ("Models can read a stack trace but cannot record the user session"), so
+**never embed it as the object of a verb** — it always stands as its own
+sentence. Same reason `consequence` never opens with "That" or "It": dense views
+show it by itself, with nothing to refer back to.
+
+Where the reasoning appears:
+
+- `/app/[slug]` — `VerdictWhy.astro`: the action, the consequence, the four-row
+  scorecard, the evidence ticks, and a "challenge this verdict" link.
+- The list rows — the launch on the mono evidence line, the consequence below it.
+- Cards, `AppTile`, `/graveyard` — the consequence.
+- `/compare` — "Why that verdict" and "What to do" rows, plus the scoreboard.
+- `/rss.xml`, `<meta name="description">` and the `Review` JSON-LD on each tool
+  page.
+- `/methodology` — the rules, the criteria, a worked example, and the archive's
+  real evidence coverage, counted at build time rather than claimed.
+
+**Do not put a per-verdict-class blurb back where a per-tool reason belongs.**
+The tool pages used to print `VERDICT_META[v].blurb` under the heading "the
+verdict" — the same three sentences for every KILLED tool. It read as reasoning
+while carrying none, which is exactly the failure this system exists to fix.
+`blurb` is still on `VERDICT_META` for places that describe the *category* of
+answer rather than a tool.
+
+### Challenging a verdict
+
+Every verdict links to `/submit?challenge=<slug>&tool=&verdict=&cat=&co=&price=`,
+which flips the submit form into challenge mode: banner, relabelled field,
+pre-filled tool, and a verdict other than the disputed one preselected. The
+tool name rides on the query string precisely so the page does not have to ship
+a slug→name map for 1,300+ tools. Challenges land in the same `submissions`
+table prefixed `[VERDICT CHALLENGE: /app/<slug>]`, so no schema change was
+needed to tell them apart in review.
+
 ## Data
 
 The live dataset lives in Supabase (`public.apps`). `src/lib/db.ts` fetches it at build time,
@@ -60,7 +123,14 @@ Schema notes:
 - `price` is the **monthly** entry-level paid tier in USD. One-time and annual licences are stored
   as their monthly equivalent so the aggregate "$/mo at risk" figures stay meaningful.
 - `company` is constrained to `OpenAI | Anthropic | xAI | Google | Meta | Microsoft`.
-- `alternatives` is `jsonb`: `[{ name, url, note, free? }]`.
+- `alternatives` is `jsonb`: `[{ name, url, note, free? }]`. The `free` flag is
+  load-bearing: it drives criterion 03, the recommended action, and the wording
+  of every KILLED/WOUNDED reason.
+- `source_url` backs criterion 01. Coverage is currently the weakest of the three
+  evidence signals and `/methodology` prints the real percentage rather than
+  hiding it — filling these in is the highest-value data work on the archive.
+- `verdict_reason` is optional (`supabase/verdict-reason.sql`) and overrides the
+  composed reason for that row.
 - Votes go through the `vote_app` RPC; submissions land in `public.submissions` for review.
 
 ## Live visitor dashboard (`/live`)
@@ -132,6 +202,7 @@ How it fits together:
 /compare                side-by-side of up to four tools (?tools=a,b,c)
 /category/[slug]        per-category hub with kill rate + free replacements
 /killed-by/[company]    per-AI-company hub
+/methodology            the rules, the four criteria, a worked example, evidence coverage
 /about /submit /sponsor /404 /rss.xml /og/[slug].png
 /live                   public real-time visitor dashboard — the proof behind /sponsor
 ```

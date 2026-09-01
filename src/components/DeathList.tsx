@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { logoUrl, logoFallbackChain, VERDICT_META, type App, type Verdict } from '../data/apps';
 import { castVote, votedSlugs } from '../lib/vote';
+import { verdictCase } from '../lib/verdict';
 
 type SortKey = 'votes' | 'price' | 'date' | 'name' | 'brutal';
 type View = 'rows' | 'cards';
@@ -341,6 +342,13 @@ export default function DeathList({
           );
         })}
       </div>
+
+      <p className="-mt-2 text-center font-mono text-[10.5px] text-faint">
+        Every verdict below carries the reason it was given.{' '}
+        <a href="/methodology" className="text-on-surface-variant no-underline hover:text-on-surface">
+          How we decide →
+        </a>
+      </p>
 
       {/* ------------------------------------------------------- filter rows */}
       {!compact && (
@@ -692,13 +700,14 @@ function Price({ price }: { price: number }) {
 }
 
 function Row({ app, index, votes, voted, busy, onVote, picked, onPick }: ItemProps) {
+  const why = verdictCase(app);
   return (
     <a
       data-row
       href={`/app/${app.slug}`}
       className="card-i group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 no-underline
         outline-none focus:border-primary/60 sm:grid-cols-[2rem_auto_minmax(0,1fr)_auto_auto] sm:gap-4 sm:px-4
-        md:grid-cols-[2rem_auto_minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
+        md:grid-cols-[2rem_auto_minmax(0,0.85fr)_minmax(0,1.35fr)_auto_auto]"
     >
       <span className="tnum hidden font-mono text-[11px] text-faint sm:block">
         {String(index + 1).padStart(3, '0')}
@@ -717,11 +726,17 @@ function Row({ app, index, votes, voted, busy, onVote, picked, onPick }: ItemPro
         </div>
       </div>
       <div className="hidden min-w-0 md:block">
-        <div className="truncate font-mono text-[11px] text-faint">
-          <span className="text-on-surface-variant">{app.company}</span> · {app.date.slice(0, 7)}
-        </div>
-        <div className="clamp-2 mt-0.5 text-[12.5px] leading-snug text-on-surface-variant">
+        {/* who shipped it, when, and what it was — the evidence line. Wrapped
+            rather than truncated: the named launch is the specific half, and a
+            column of identical-looking reasons is what a truncated one gives. */}
+        <div className="clamp-2 font-mono text-[11px] text-faint">
+          <span className="text-on-surface-variant">{app.company}</span> · {app.date.slice(0, 7)} ·{' '}
           {app.threat}
+        </div>
+        {/* the reason, not just the trigger — a bare badge is worth nothing.
+            The consequence half stands alone; the mechanism is on the tool page. */}
+        <div className="clamp-3 mt-0.5 text-[12.5px] leading-snug text-on-surface-variant">
+          {why.consequence}
         </div>
       </div>
       <Price price={app.price} />
@@ -732,11 +747,17 @@ function Row({ app, index, votes, voted, busy, onVote, picked, onPick }: ItemPro
         </span>
         <VoteBtn votes={votes} voted={voted} busy={busy} onClick={(e) => onVote(e, app.slug)} />
       </div>
+      {/* below md there is no reason column, so it gets a full-width row of its
+          own rather than being squeezed between the name and the badge */}
+      <div className="col-span-3 text-[12px] leading-snug text-on-surface-variant sm:col-span-5 md:hidden">
+        {why.consequence}
+      </div>
     </a>
   );
 }
 
 function Card({ app, votes, voted, busy, onVote, picked, onPick }: ItemProps) {
+  const why = verdictCase(app);
   return (
     <a
       data-row
@@ -762,9 +783,16 @@ function Card({ app, votes, voted, busy, onVote, picked, onPick }: ItemProps) {
         <PickBtn picked={picked} onClick={(e) => onPick(e, app.slug)} />
       </div>
 
-      <p className="clamp-3 text-[13px] leading-relaxed text-on-surface-variant">{app.tagline}</p>
+      <p className="clamp-2 text-[13px] leading-relaxed text-on-surface-variant">{app.tagline}</p>
 
-      <div className="mt-auto flex items-center justify-between gap-2 border-t border-hair pt-3">
+      <div className="mt-auto rounded-lg border border-hair bg-surface-container-low p-3">
+        <div className="label !text-[9px]">why</div>
+        <p className="clamp-4 mt-1 text-[12.5px] leading-snug text-on-surface-variant">
+          {why.consequence}
+        </p>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 border-t border-hair pt-3">
         <VerdictTag v={app.verdict} small />
         <div className="flex items-center gap-2">
           <span className="tnum font-mono text-[11px] text-faint">

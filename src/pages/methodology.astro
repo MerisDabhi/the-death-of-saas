@@ -1,0 +1,294 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PageHero from '../components/PageHero.astro';
+import RailFrame from '../components/RailFrame.astro';
+import { VERDICT_META, type Verdict } from '../data/apps';
+import { VERDICT_RULE, verdictCase } from '../lib/verdict';
+import { getApps } from '../lib/db';
+
+const apps = await getApps();
+const total = apps.length;
+const counts = {
+  KILLED: apps.filter((a) => a.verdict === 'KILLED').length,
+  WOUNDED: apps.filter((a) => a.verdict === 'WOUNDED').length,
+  SURVIVED: apps.filter((a) => a.verdict === 'SURVIVED').length,
+};
+
+// Coverage of the evidence we claim to check, counted rather than asserted.
+const cases = apps.map(verdictCase);
+const withSource = cases.filter((c) => c.evidence.source).length;
+const withFree = cases.filter((c) => c.evidence.freePath).length;
+const withAlts = cases.filter((c) => c.evidence.alternatives).length;
+const editorial = cases.filter((c) => c.source === 'editorial').length;
+const pct = (n: number) => Math.round((n / total) * 100);
+
+// A live example, so the criteria are not abstract.
+const example =
+  apps.find((a) => a.verdict === 'KILLED' && a.alternatives.some((x) => x.free) && a.price > 0) ??
+  apps[0];
+const exampleCase = verdictCase(example);
+
+const CRITERIA = [
+  {
+    n: '01',
+    label: 'A named launch, not a vibe',
+    body: 'Every entry has to name the specific feature or product that did the damage, the company that shipped it, and the month it landed. “AI got better” is not a verdict. If we cannot name the launch, the tool does not go on the list.',
+    limit: 'Where an announcement link is recorded, the entry links it. Not every entry has one yet — the scorecard says which.',
+  },
+  {
+    n: '02',
+    label: 'How much of the job it covers',
+    body: 'The only question that matters: does the native feature do the job you were paying for, the headline part of it, or just something adjacent? Full coverage is YES, headline-only is KINDA, adjacent is NOT REALLY.',
+    limit: 'This is the judgement call, and it is marked “editorial call” on every tool page. It is where reasonable people will disagree with us.',
+  },
+  {
+    n: '03',
+    label: 'Is there a free way to do it?',
+    body: 'A verdict that leaves you nowhere to go is useless. Every entry lists where you would actually go instead, and flags which of those have a tier that covers the core job without a card.',
+    limit: 'Free tiers move. Rate limits tighten. Check before you cancel anything.',
+  },
+  {
+    n: '04',
+    label: 'What the call is worth',
+    body: 'The advertised entry-level paid tier, in USD per month, annualised on the page so you can see the yearly number you are deciding about. One-time and annual licences are stored as their monthly equivalent.',
+    limit: 'It is a comparison anchor, not a quote. Enterprise pricing is not tracked at all.',
+  },
+];
+---
+
+<Layout
+  title="How the verdicts are decided · The Death of SaaS"
+  description="The four criteria behind every YES / KINDA / NOT REALLY on this site, the rule each verdict is assigned by, where the one-line reasons come from, and what this archive gets wrong."
+  glow={false}
+>
+  <main class="w-full flex-1">
+    <PageHero
+      eyebrow="methodology"
+      title="How a verdict gets decided"
+      lede="A label next to a price is worth nothing on its own. Here is the exact rule behind every YES, KINDA and NOT REALLY on this site — the four things we check, who decides, and where it goes wrong."
+    />
+
+    <RailFrame class="py-12" inner="max-w-3xl">
+      <!-- ===================================================== the question -->
+      <div class="prose-editorial">
+        <p>
+          This archive asks one question of {total.toLocaleString()} tools: <strong
+            class="text-on-surface">can AI replace it today?</strong
+          > Not “will AI disrupt this category”, not “is this company doomed” — whether the specific
+          job you are paying for has already moved into something you can use for free or already
+          have.
+        </p>
+        <p>
+          Three answers, and a published rule for each. The rule is applied by a human, the
+          reasoning is printed on the tool's page, and every entry carries a link to argue with it.
+        </p>
+      </div>
+
+      <!-- ======================================================= the rules -->
+      <h2 id="rules" class="mt-12 scroll-mt-24 font-display text-[28px] leading-none text-on-surface">
+        The three answers
+      </h2>
+      <div class="mt-5 grid gap-3">
+        {
+          (['KILLED', 'WOUNDED', 'SURVIVED'] as Verdict[]).map((v) => {
+            const m = VERDICT_META[v];
+            const r = VERDICT_RULE[v];
+            return (
+              <div
+                class="rounded-xl border p-5"
+                style={`border-color: rgb(${m.cssVar} / 0.28); background: rgb(${m.cssVar} / 0.05)`}
+              >
+                <div class="flex flex-wrap items-center gap-3">
+                  <span
+                    class="inline-flex min-w-[6.4rem] items-center justify-center rounded-md px-2.5 py-1.5 font-mono text-[10.5px] font-bold tracking-[0.06em]"
+                    style={`background-color: rgb(${m.badgeVar}); color: rgb(${m.badgeInk})`}
+                  >
+                    {m.label}
+                  </span>
+                  <span class="tnum font-mono text-[11px] text-faint">
+                    {counts[v].toLocaleString()} of {total.toLocaleString()} · {pct(counts[v])}%
+                  </span>
+                </div>
+                <p class="mt-3.5 text-[14.5px] leading-relaxed text-on-surface">
+                  <span class="label mr-2">given when</span>
+                  {r.rule}
+                </p>
+                <p class="mt-2.5 text-[14px] leading-relaxed text-on-surface-variant">
+                  <span class="label mr-2">what to do</span>
+                  {r.action}
+                </p>
+              </div>
+            );
+          })
+        }
+      </div>
+
+      <!-- ==================================================== the criteria -->
+      <h2 id="criteria" class="mt-14 scroll-mt-24 font-display text-[28px] leading-none text-on-surface">
+        The four things we check
+      </h2>
+      <p class="mt-3 max-w-prose text-[14.5px] leading-relaxed text-on-surface-variant">
+        These are the rows in the scorecard on every tool page, in the order they appear there.
+      </p>
+      <ol class="mt-5 grid gap-px overflow-hidden rounded-xl border border-hair bg-hair">
+        {
+          CRITERIA.map((c) => (
+            <li class="bg-card p-5">
+              <div class="flex items-baseline gap-3">
+                <span class="tnum font-mono text-[11px] text-primary">{c.n}</span>
+                <h3 class="text-[15px] font-semibold text-on-surface">{c.label}</h3>
+              </div>
+              <p class="mt-2 text-[14px] leading-relaxed text-on-surface-variant">{c.body}</p>
+              <p class="mt-2.5 border-l-2 border-hair pl-3 text-[13px] leading-relaxed text-faint">
+                <span class="label mr-1.5">limit</span>
+                {c.limit}
+              </p>
+            </li>
+          ))
+        }
+      </ol>
+
+      <!-- ===================================================== the example -->
+      <h2 id="worked-example" class="mt-14 scroll-mt-24 font-display text-[28px] leading-none text-on-surface">
+        A worked example
+      </h2>
+      <p class="mt-3 max-w-prose text-[14.5px] leading-relaxed text-on-surface-variant">
+        The same four checks, applied to <a href={`/app/${example.slug}`} class="link-u">{example.name}</a>.
+      </p>
+      <div class="mt-4 overflow-hidden rounded-xl border border-hair">
+        <div class="border-b border-hair bg-surface-container-low px-5 py-4">
+          <div class="font-mono text-[11px] text-faint">verdict</div>
+          <p class="mt-1.5 text-[14.5px] leading-relaxed text-on-surface">
+            <strong>{exampleCase.answer}</strong> — {exampleCase.reason}
+          </p>
+        </div>
+        <dl class="grid gap-px bg-hair sm:grid-cols-2">
+          {
+            exampleCase.checks.map((check) => (
+              <div class="bg-card p-4">
+                <dt class="text-[13px] font-medium text-on-surface">{check.label}</dt>
+                <dd class="mt-1 text-[12.5px] leading-relaxed text-on-surface-variant">
+                  {check.detail}
+                </dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+
+      <!-- ====================================================== the reasons -->
+      <h2 id="reasons" class="mt-14 scroll-mt-24 font-display text-[28px] leading-none text-on-surface">
+        Where the one-line reasons come from
+      </h2>
+      <div class="prose-editorial mt-4">
+        <p>
+          Being straight about this matters more than sounding authoritative. Each tool's reason is
+          one of two things, and the tool page says which at the bottom of the scorecard:
+        </p>
+      </div>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        <div class="rounded-xl border border-hair bg-card p-5">
+          <div class="label">composed from the fields</div>
+          <p class="mt-2 text-[13.5px] leading-relaxed text-on-surface-variant">
+            The default. The sentence is assembled from what that entry already records — the named
+            launch, its date, the replacements listed, whether any is free, and the price. Nothing
+            is added that the entry does not already claim, so the reason and the data can never
+            drift apart.
+          </p>
+          <p class="mt-3 tnum font-mono text-[11px] text-faint">
+            {(total - editorial).toLocaleString()} of {total.toLocaleString()} entries
+          </p>
+        </div>
+        <div class="rounded-xl border border-hair bg-card p-5">
+          <div class="label">written by an editor</div>
+          <p class="mt-2 text-[13.5px] leading-relaxed text-on-surface-variant">
+            Where the composed sentence misses the point — a tool whose moat is something the fields
+            do not capture — a human writes the reason instead, and it overrides the composed one.
+            These are the entries we are slowly expanding.
+          </p>
+          <p class="mt-3 tnum font-mono text-[11px] text-faint">
+            {editorial.toLocaleString()} of {total.toLocaleString()} entries
+          </p>
+        </div>
+      </div>
+
+      <!-- ===================================================== the evidence -->
+      <h2 id="evidence" class="mt-14 scroll-mt-24 font-display text-[28px] leading-none text-on-surface">
+        How complete the evidence actually is
+      </h2>
+      <p class="mt-3 max-w-prose text-[14.5px] leading-relaxed text-on-surface-variant">
+        Counted across the archive at build time, not estimated. Every tool page shows which of the
+        three it has, so you can see how much to trust that particular verdict.
+      </p>
+      <dl class="mt-5 grid gap-px overflow-hidden rounded-xl border border-hair bg-hair sm:grid-cols-3">
+        {
+          [
+            ['Announcement linked', withSource, 'A link to the launch that backs the verdict.'],
+            ['Free replacement listed', withFree, 'At least one escape hatch with a usable free tier.'],
+            ['Two or more escape hatches', withAlts, 'Somewhere to go that is not just the first result.'],
+          ].map(([label, n, note]) => (
+            <div class="bg-card p-5">
+              <dt class="label">{label}</dt>
+              <dd class="mt-2">
+                <span class="tnum font-display text-[30px] leading-none text-on-surface">
+                  {pct(n as number)}%
+                </span>
+                <span class="tnum ml-2 font-mono text-[11px] text-faint">
+                  {(n as number).toLocaleString()} / {total.toLocaleString()}
+                </span>
+                <p class="mt-2 text-[13px] leading-relaxed text-on-surface-variant">{note}</p>
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+      <p class="mt-3 font-mono text-[11px] leading-relaxed text-faint">
+        Announcement coverage is the weakest of the three and we are not going to pretend otherwise.
+        It is the thing being worked on.
+      </p>
+
+      <!-- ================================================== what we don't do -->
+      <h2 id="independence" class="mt-14 scroll-mt-24 font-display text-[28px] leading-none text-on-surface">
+        What does not affect a verdict
+      </h2>
+      <ul class="mt-5 flex flex-col gap-3">
+        {
+          [
+            'No vendor pays for a verdict, a rating, or a place on the list. Sponsorship exists, it is confined to the labelled slots in the side rails, and it buys nothing on this page or any tool page.',
+            'No affiliate links. The replacements listed on an entry are plain links to the product.',
+            'Votes do not set verdicts. They tell us which entries people care about, and which ones to re-check first.',
+            'A company being on the list is not a prediction about the business. Plenty of tools rated YES have profitable enterprise revenue that will outlive the consumer pitch that died.',
+          ].map((t) => (
+            <li class="flex gap-3 text-[14px] leading-relaxed text-on-surface-variant">
+              <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+              {t}
+            </li>
+          ))
+        }
+      </ul>
+
+      <!-- ======================================================== the limits -->
+      <h2 id="limits" class="mt-14 scroll-mt-24 font-display text-[28px] leading-none text-on-surface">
+        Where this is wrong
+      </h2>
+      <div class="prose-editorial mt-4">
+        <p>
+          Prices move constantly and this archive lags them, so treat every dollar figure as
+          indicative. Free tiers get rate-limited without an announcement. Coverage — criterion 02 —
+          is a judgement about a category made by a person, and {counts.KILLED.toLocaleString()} entries
+          carry the harshest reading of it. And an archive this size is uneven: an entry someone
+          checked last week sits next to one nobody has looked at since it was written.
+        </p>
+        <p>
+          None of that is fixable by writing more confidently. It is fixable by being corrected, so
+          the correction path is on every single tool page, next to the verdict it disputes.
+        </p>
+      </div>
+
+      <div class="mt-10 flex flex-wrap gap-3">
+        <a href="/submit" class="btn-primary">Challenge a verdict</a>
+        <a href="/" class="btn-ghost">Back to the list</a>
+      </div>
+    </RailFrame>
+  </main>
+</Layout>

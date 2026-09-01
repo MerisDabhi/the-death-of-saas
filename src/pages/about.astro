@@ -1,25 +1,28 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
-import { VERDICT_META } from '../data/apps';
+import RailFrame from '../components/RailFrame.astro';
+import { VERDICT_META, type Verdict } from '../data/apps';
+import { VERDICT_RULE } from '../lib/verdict';
 import { getApps } from '../lib/db';
-import RailFrame from "../components/RailFrame.astro";
 
 const apps = await getApps();
+const categories = new Set(apps.map((a) => a.category)).size;
 const killed = apps.filter((a) => a.verdict === 'KILLED').length;
 const survived = apps.filter((a) => a.verdict === 'SURVIVED').length;
+const withFree = apps.filter((a) => a.alternatives.some((x) => x.free)).length;
 ---
 
 <Layout
-  title="About the verdicts · The Death of SaaS"
-  description="How this archive decides whether a SaaS tool was killed, wounded, or survived the arrival of native AI features."
+  title="About this archive · The Death of SaaS"
+  description="What this archive tracks, what each field means, how it is funded, and where to find the rule behind every verdict."
   glow={false}
 >
   <main class="w-full flex-1">
     <PageHero
       eyebrow="about"
-      title="How the verdicts work"
-      lede="One question per tool: has a native AI feature taken over the job you were paying for? Here is how each answer gets decided, and where the limits are."
+      title="What this archive is"
+      lede="A running count of the software subscriptions a native AI feature made optional — and the ones that turned out to be worth keeping. Opinionated on purpose, correctable on purpose."
     />
 
     <RailFrame class="py-12" inner="max-w-3xl">
@@ -28,20 +31,21 @@ const survived = apps.filter((a) => a.verdict === 'SURVIVED').length;
           Every few weeks a major AI company ships something that quietly replaces a product
           somebody was charging for. A paraphraser. A meeting recap. A “chat with your PDF” button
           that used to be a subscription. Individually each one is a footnote. Together they have
-          repriced whole categories of software.
+          repriced whole categories of software, and nobody was keeping the list.
         </p>
         <p>
-          This archive tracks {apps.length.toLocaleString()} tools and gives each one a single
-          verdict. It is opinionated by design — a list that refuses to take a position is not
-          useful — but it tries hard to be fair. {survived} of the entries here are rated
-          <strong class="text-survived">survived</strong>, because a model call was never the real
-          moat for them.
+          So this is the list: {apps.length.toLocaleString()} tools across {categories} categories,
+          each with a price, a named AI feature that came for it, one of three answers, and — the
+          part that makes it usable — the reason that answer was given. {survived.toLocaleString()} of
+          them are rated <strong class="text-survived">not really</strong>, because a model call was
+          never the real moat.
         </p>
       </div>
 
+      <!-- the answers, in brief; the rules live on /methodology -->
       <div class="mt-10 grid gap-3">
         {
-          (['KILLED', 'WOUNDED', 'SURVIVED'] as const).map((v) => (
+          (['KILLED', 'WOUNDED', 'SURVIVED'] as Verdict[]).map((v) => (
             <div
               class="rounded-xl border p-5"
               style={`border-color: rgb(${VERDICT_META[v].cssVar} / 0.28); background: rgb(${VERDICT_META[v].cssVar} / 0.05)`}
@@ -54,21 +58,34 @@ const survived = apps.filter((a) => a.verdict === 'SURVIVED').length;
                 {VERDICT_META[v].label}
               </span>
               <p class="mt-3 text-[14.5px] leading-relaxed text-on-surface-variant">
-                {VERDICT_META[v].blurb}
+                {VERDICT_RULE[v].rule}
               </p>
             </div>
           ))
         }
       </div>
 
+      <div class="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] p-5">
+        <div class="min-w-0 flex-1">
+          <h2 class="text-[15px] font-semibold text-on-surface">
+            Every verdict shows its reasoning
+          </h2>
+          <p class="mt-1.5 text-[13.5px] leading-relaxed text-on-surface-variant">
+            The four criteria, who decides them, where the one-line reasons come from, and how
+            complete the evidence actually is — all of it is published.
+          </p>
+        </div>
+        <a href="/methodology" class="btn-primary shrink-0 !text-[13px]">Read the methodology</a>
+      </div>
+
       <h2 class="mt-14 font-display text-[28px] leading-none text-on-surface">What each field means</h2>
       <dl class="mt-5 grid gap-px overflow-hidden rounded-xl border border-hair bg-hair sm:grid-cols-2">
         {
           [
-            ['Price', 'The advertised entry-level paid tier in USD per month, annualised pricing ignored. It is a comparison anchor, not a quote — check the vendor before you budget.'],
+            ['Price', 'The advertised entry-level paid tier in USD per month; annual and one-time licences are stored as their monthly equivalent. It is a comparison anchor, not a quote — check the vendor before you budget.'],
             ['Threatened by', 'The AI company whose launch changed the economics. Where several apply, we credit the one that moved first or moved hardest.'],
             ['Date', 'The launch that did the damage, not the date we wrote the entry. This is what drives the timeline.'],
-            ['Alternatives', 'Where you would actually go instead. Anything marked free has a tier that covers the core job without a card.'],
+            ['Escape hatches', `Where you would actually go instead. Anything marked free has a tier that covers the core job without a card — ${withFree.toLocaleString()} entries have at least one.`],
           ].map(([k, v]) => (
             <div class="bg-card p-5">
               <dt class="label">{k}</dt>
@@ -78,23 +95,29 @@ const survived = apps.filter((a) => a.verdict === 'SURVIVED').length;
         }
       </dl>
 
-      <h2 class="mt-14 font-display text-[28px] leading-none text-on-surface">Where this is wrong</h2>
+      <h2 class="mt-14 font-display text-[28px] leading-none text-on-surface">How it is paid for</h2>
       <div class="prose-editorial mt-4">
         <p>
-          Three honest caveats. First, prices move constantly and this archive lags them; treat every
-          dollar figure as indicative. Second, a verdict is a judgement about a category, not a
-          prediction about a company — plenty of “killed” tools have profitable enterprise businesses
-          that will outlive the consumer pitch that died. Third, {killed} entries carry the harshest
-          rating, and reasonable people will disagree with some of them.
+          Sponsor slots in the side rails, sold at a listed price, labelled where they appear. That
+          is the whole business model. A sponsor cannot buy a verdict, a rating, a position on the
+          list, or a mention on a tool page — and the traffic numbers quoted on the
+          <a href="/sponsor" class="link-u">sponsor page</a> are the same ones anyone can watch
+          arrive on <a href="/live" class="link-u">/live</a>.
         </p>
+      </div>
+
+      <h2 class="mt-14 font-display text-[28px] leading-none text-on-surface">If an entry is wrong</h2>
+      <div class="prose-editorial mt-4">
         <p>
-          If an entry is wrong, say so. Corrections and nominations both go through the same form,
-          and both get read.
+          Say so. {killed.toLocaleString()} entries carry the harshest verdict and reasonable people
+          will disagree with some of them. Every tool page has a “challenge this verdict” link that
+          opens the form with the tool already filled in, and every challenge is read.
         </p>
       </div>
 
       <div class="mt-10 flex flex-wrap gap-3">
-        <a href="/submit" class="btn-primary">Submit a correction</a>
+        <a href="/methodology" class="btn-primary">How verdicts are decided</a>
+        <a href="/submit" class="btn-ghost">Submit a correction</a>
         <a href="/graveyard" class="btn-ghost">See the graveyard</a>
       </div>
     </RailFrame>

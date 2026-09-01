@@ -18,6 +18,24 @@ import RailFrame from "../components/RailFrame.astro";
     />
 
     <RailFrame class="py-12" inner="max-w-2xl">
+      <div
+        id="challenge-banner"
+        class="mb-7 hidden rounded-xl border border-primary/30 bg-primary/[0.06] p-5"
+      >
+        <div class="label text-primary">challenging a verdict</div>
+        <p class="mt-2 text-[14.5px] leading-relaxed text-on-surface">
+          You are disputing the verdict on <strong id="challenge-tool">this tool</strong>. Tell us
+          what the entry gets wrong — the feature it credits, how much of the job that feature
+          really covers, or a replacement that does not hold up.
+        </p>
+        <p class="mt-2 font-mono text-[11px] text-faint">
+          The strongest challenges name something specific we can check.
+          <a href="/methodology" class="text-on-surface-variant no-underline hover:text-on-surface">
+            The criteria we apply →
+          </a>
+        </p>
+      </div>
+
       <form id="submit-form" class="flex flex-col gap-5">
         <label class="flex flex-col gap-2">
           <span class="label">Tool name *</span>
@@ -77,12 +95,14 @@ import RailFrame from "../components/RailFrame.astro";
         </div>
 
         <label class="flex flex-col gap-2">
-          <span class="label">What replaced it? *</span>
+          <span class="label" id="f-threat-label">What replaced it? *</span>
           <textarea
             id="f-threat"
             required
             rows="4"
             placeholder="Which native AI feature or launch made it optional, and roughly when? A link to the announcement helps."
+            data-placeholder-nominate="Which native AI feature or launch made it optional, and roughly when? A link to the announcement helps."
+            data-placeholder-challenge="What does the current verdict get wrong? Name the feature, the coverage or the replacement you disagree with — a link helps."
             class="resize-none rounded-lg border border-hair bg-card px-3.5 py-2.5 text-[14px] leading-relaxed outline-none transition-all placeholder:text-faint focus:border-primary/50 focus:shadow-glow"
           ></textarea>
         </label>
@@ -103,8 +123,10 @@ import RailFrame from "../components/RailFrame.astro";
         class="mt-8 hidden rounded-xl border border-primary/30 bg-primary/[0.06] p-8 text-center"
       >
         <span class="material-symbols-outlined text-[34px] text-primary">check_circle</span>
-        <h2 class="mt-3 font-display text-[26px] leading-none text-on-surface">Nomination received</h2>
-        <p class="mt-2 text-[14px] text-on-surface-variant">
+        <h2 id="done-title" class="mt-3 font-display text-[26px] leading-none text-on-surface">
+          Nomination received
+        </h2>
+        <p id="done-body" class="mt-2 text-[14px] text-on-surface-variant">
           Thanks — we will look into it and add it to the death list if it checks out.
         </p>
         <a href="/" class="btn-ghost mt-5 !text-[13px]">Back to the list</a>
@@ -138,6 +160,61 @@ import RailFrame from "../components/RailFrame.astro";
       const val = (id: string) =>
         (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value ?? '';
 
+      // ---- challenge mode -------------------------------------------------
+      // Every verdict on the site links here as /submit?challenge=<slug>&tool=<name>,
+      // so disagreeing with a call is one click from the call itself. The tool
+      // name rides on the query string; there is no lookup table to ship.
+      const params = new URLSearchParams(window.location.search);
+      const challengeSlug = params.get('challenge');
+      const challengeName =
+        params.get('tool') ||
+        (challengeSlug
+          ? challengeSlug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+          : '');
+
+      if (challengeSlug) {
+        const banner = document.getElementById('challenge-banner');
+        const nameEl = document.getElementById('challenge-tool');
+        const nameInput = document.getElementById('f-name') as HTMLInputElement | null;
+        const label = document.getElementById('f-threat-label');
+        const threat = document.getElementById('f-threat') as HTMLTextAreaElement | null;
+        const verdict = document.getElementById('f-verdict') as HTMLSelectElement | null;
+        const submitBtn = document.getElementById('f-submit');
+
+        banner?.classList.remove('hidden');
+        if (nameEl && challengeName) nameEl.textContent = challengeName;
+        if (nameInput && challengeName) nameInput.value = challengeName;
+        if (label) label.textContent = 'What is the verdict getting wrong? *';
+        if (threat) threat.placeholder = threat.dataset.placeholderChallenge ?? threat.placeholder;
+        if (submitBtn) submitBtn.textContent = 'Send the challenge';
+
+        // The hero still says "nominate"; this is a different job.
+        const h1 = document.querySelector('main h1');
+        if (h1) h1.textContent = 'Challenge a verdict';
+        const lede = h1?.parentElement?.querySelector('p');
+        if (lede)
+          lede.textContent =
+            'You disagree with a call this archive made. Say what it gets wrong and it gets re-checked against the same four criteria every other entry is held to.';
+
+        // Everything the entry already knows, so nobody retypes it.
+        const setIf = (id: string, value: string | null) => {
+          if (!value) return;
+          const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null;
+          if (el) el.value = value;
+        };
+        setIf('f-category', params.get('cat'));
+        setIf('f-company', params.get('co'));
+        const price = params.get('price');
+        if (price && price !== '0') setIf('f-price', price);
+
+        // Preselect a verdict other than the one being disputed.
+        const current = params.get('verdict');
+        if (verdict && current) {
+          const other = ['KILLED', 'WOUNDED', 'SURVIVED'].find((v) => v !== current);
+          if (other) verdict.value = other;
+        }
+      }
+
       form?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = document.getElementById('f-submit') as HTMLButtonElement;
@@ -147,23 +224,37 @@ import RailFrame from "../components/RailFrame.astro";
         btn.textContent = 'Submitting…';
 
         const priceRaw = val('f-price');
+        // Challenges land in the same queue as nominations; the prefix is what
+        // separates them without needing a schema change.
+        const body = val('f-threat').trim();
         const { error } = await supabase.from('submissions').insert({
           name: val('f-name').trim(),
           category: val('f-category') || null,
           price: priceRaw ? Number(priceRaw) : null,
           company: val('f-company') || null,
           verdict: val('f-verdict') || null,
-          threat: val('f-threat').trim(),
+          threat: challengeSlug
+            ? `[VERDICT CHALLENGE: /app/${challengeSlug}] ${body}`
+            : body,
         });
 
         if (error) {
           err.textContent = 'Something went wrong — please try again in a moment.';
           err.classList.remove('hidden');
           btn.disabled = false;
-          btn.textContent = 'Submit for review';
+          btn.textContent = challengeSlug ? 'Send the challenge' : 'Submit for review';
           return;
         }
         form.classList.add('hidden');
+        document.getElementById('challenge-banner')?.classList.add('hidden');
+        if (challengeSlug) {
+          const t = document.getElementById('done-title');
+          const b = document.getElementById('done-body');
+          if (t) t.textContent = 'Challenge received';
+          if (b)
+            b.textContent =
+              'Thanks — a person will re-check this verdict against the criteria. If it moves, the entry changes.';
+        }
         document.getElementById('submit-done')?.classList.remove('hidden');
       });
     </script>

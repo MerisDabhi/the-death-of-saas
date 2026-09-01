@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { logoUrl, logoFallbackChain, VERDICT_META, type App } from '../data/apps';
+import { verdictCase } from '../lib/verdict';
 
 const MAX = 4;
 
@@ -138,7 +139,9 @@ export default function CompareTool({ apps }: { apps: App[] }) {
 
   // What the reader should actually do with each pick.
   const ADVICE: Record<App['verdict'], { verb: string; tone: string }> = {
-    KILLED: { verb: 'worth it', tone: 'var(--c-badge-yes)' },
+    // reads as the instruction, not as a rating: "worth it" was ambiguous next
+    // to a YES badge that means "yes, AI replaces this".
+    KILLED: { verb: 'cancel it', tone: 'var(--c-badge-yes)' },
     WOUNDED: { verb: 'downgrade', tone: 'var(--c-badge-kinda)' },
     SURVIVED: { verb: 'keep paying', tone: 'var(--c-badge-no)' },
   };
@@ -195,6 +198,22 @@ export default function CompareTool({ apps }: { apps: App[] }) {
         );
       },
     },
+    {
+      label: 'Why that verdict',
+      render: (a) => (
+        <span className="text-[13px] leading-relaxed text-on-surface-variant">
+          {verdictCase(a).reason}
+        </span>
+      ),
+    },
+    {
+      label: 'What to do',
+      render: (a) => (
+        <span className="text-[13px] font-medium leading-relaxed text-on-surface">
+          {verdictCase(a).action}
+        </span>
+      ),
+    },
     { label: 'Category', render: (a) => <span className="text-on-surface-variant">{a.category}</span> },
     {
       label: 'Price',
@@ -226,10 +245,6 @@ export default function CompareTool({ apps }: { apps: App[] }) {
     },
     { label: 'Threatened by', render: (a) => <span className="text-on-surface-variant">{a.company}</span> },
     { label: 'Since', render: (a) => <span className="tnum font-mono text-faint">{a.date}</span> },
-    {
-      label: 'What replaced it',
-      render: (a) => <span className="text-[13px] leading-relaxed text-on-surface-variant">{a.threat}</span>,
-    },
     {
       label: 'Our read',
       render: (a) => <span className="text-[13px] leading-relaxed text-on-surface-variant">{a.tagline}</span>,
@@ -407,7 +422,7 @@ export default function CompareTool({ apps }: { apps: App[] }) {
                       </span>
                     </div>
                     <p className="min-w-[8rem] flex-1 text-[12.5px] leading-relaxed text-on-surface-variant">
-                      {a.tagline}
+                      {verdictCase(a).reason}
                     </p>
                   </div>
 

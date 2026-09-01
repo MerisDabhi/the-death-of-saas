@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getApps } from '../lib/db';
 import { VERDICT_META } from '../data/apps';
+import { verdictCase } from '../lib/verdict';
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -15,7 +16,8 @@ export const GET: APIRoute = async ({ site }) => {
     .slice(0, 50)
     .map((a) => {
       const link = `${base}/app/${a.slug}`;
-      const desc = `Can AI replace it? ${VERDICT_META[a.verdict].label} — ${a.tagline} (${a.category}, $${a.price}/mo, threatened by ${a.company})`;
+      const why = verdictCase(a);
+      const desc = `Can AI replace it? ${VERDICT_META[a.verdict].label} — ${why.reason} ${why.action}. (${a.category}, $${a.price}/mo, threatened by ${a.company})`;
       return `    <item>
       <title>${esc(`${a.name} — ${VERDICT_META[a.verdict].label}`)}</title>
       <link>${link}</link>
