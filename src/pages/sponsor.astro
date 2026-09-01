@@ -58,11 +58,18 @@ const proof: { n: string; l: string; sub: string }[] = live
             ))
           }
         </div>
+        {/* The caption has to track which branch of `proof` is showing: the
+            fallback figures are archive counts, not traffic, and calling them
+            "measured on this site" would be a claim the numbers do not make. */}
         <p class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11.5px] text-faint">
-          <span class="pulse-dot h-1.5 w-1.5 rounded-full bg-primary"></span>
-          <span>Measured on this site, not estimated.</span>
+          {live && <span class="pulse-dot h-1.5 w-1.5 rounded-full bg-primary" />}
+          <span>
+            {live
+              ? 'Measured on this site, not estimated.'
+              : 'Archive figures. Live traffic numbers are on the dashboard.'}
+          </span>
           <a href="/live" class="text-primary no-underline hover:underline">
-            Watch it live &rarr;
+            {live ? 'Watch it live →' : 'See the traffic →'}
           </a>
         </p>
       </div>

@@ -212,14 +212,42 @@ view can be linked or shared.
 
 ## Sponsorship
 
-Visit `/sponsor` for the available plans. Each **Book this slot** button opens the visitor's mail
-client with the plan name, price, and a ready-to-edit message. The contact address is defined at
-the top of `src/pages/sponsor.astro`.
+Visit `/sponsor` for the available slots. Each **Email to book this slot** button opens the
+visitor's mail client with the slot, the price and a ready-to-edit message. The contact address is
+defined at the top of `src/pages/sponsor.astro` and `src/components/SponsorSlots.tsx`.
 
-The stat band under the hero is **measured, not claimed**: `sponsor.astro` calls `live_stats(30)`
-at build time and prints page views, engaged sessions and countries, with a link to `/live` so a
-sponsor can check them against a page that updates every five seconds. If the build cannot reach
-Supabase it falls back to archive figures (tools tracked / categories) rather than inventing
-audience numbers. **Do not put an unmeasured audience claim back on this page** — it previously
-read "40k+ monthly readers / 68% founders / 1 in 3 ships AI products", none of which came from
-any data, and all of which a sponsor could disprove in one click on `/live`.
+### Slots are priced per month — there is no weekly price
+
+`sponsor_slots` holds exactly one price per slot, `monthly_cents`, and `sponsor_availability()`
+returns `(slot_id, rail, rank, monthly_cents, taken, free_at)`. **There is no weekly price
+anywhere in the schema.**
+
+The UI used to declare `weekly_cents` on its row types and print it in three places — the rail's
+"from $X / week" hint, the `$X / week` headline on every slot card, and a weekly/monthly plan
+toggle that defaulted to weekly. Because a Supabase RPC result is *cast* (`data as Slot[]`) rather
+than parsed, TypeScript could not catch that the column does not exist, so every one of those
+rendered `$NaN` — including the subject and body of the booking email a prospective sponsor sends.
+If you want to sell by the week, add the column to `sponsor_slots` and return it from
+`sponsor_availability()` **first**; do not reintroduce a price the database cannot answer for.
+
+Two rules keep this from coming back:
+
+- **Every price goes through `usd()` in `src/lib/sponsors.ts`**, which returns `null` — not a
+  string — for anything that is not a finite, non-negative number. Callers must decide what to
+  render instead, so `$NaN` is unreachable by construction. `fromPrice()` does the same for
+  "from $X / month" copy, and `/live` reads it from the same table rather than hardcoding a figure.
+- **The row interfaces mirror the RPC signature, not the UI's wishes.** When you change an RPC,
+  change the interface in the same commit and check it against
+  `pg_get_function_result(p.oid)` in `pg_proc`.
+
+### No unmeasured audience claims
+
+The empty-slot card used to fall back to "Reach 40k builders" — the same invented figure that was
+removed from `/sponsor` earlier for being unverifiable. It is gone. The rail now shows the real
+monthly price or nothing.
+
+The stat band under the `/sponsor` hero calls `live_stats(30)` at build time and prints page views,
+engaged sessions and countries with a link to `/live`. If the build cannot reach Supabase it falls
+back to archive figures (tools tracked / categories) **and changes its own caption**, because
+"measured on this site, not estimated" is a claim about traffic and those numbers are not traffic.
+**Do not put an unmeasured audience claim back on any of these surfaces.**

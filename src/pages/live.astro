@@ -12,8 +12,12 @@
  */
 import Layout from '../layouts/Layout.astro';
 import LiveDashboard from '../components/live/LiveDashboard';
+import { getSlotPrices, fromPrice } from '../lib/sponsors';
 
 const SPONSOR_EMAIL = 'merisdabhi00@gmail.com';
+// Read from the same slot table /sponsor prices off, so the two pages can never
+// disagree — and omitted entirely if it cannot be read.
+const from = fromPrice(await getSlotPrices());
 const mailto = `mailto:${SPONSOR_EMAIL}?subject=${encodeURIComponent(
   'Sponsoring The Death of SaaS',
 )}`;
@@ -100,7 +104,7 @@ const jsonLd = {
             </div>
 
             <p class="mt-4 font-mono text-[11.5px] text-faint">
-              from $20 / week · sponsorship buys placement, never a verdict
+              {from ? `from ${from} / month · ` : ''}sponsorship buys placement, never a verdict
             </p>
           </div>
 

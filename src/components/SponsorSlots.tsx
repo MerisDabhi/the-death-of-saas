@@ -1,19 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { usd } from '../lib/sponsors';
 
 const BOOKING_EMAIL = 'merisdabhi00@gmail.com';
 
+/**
+ * Exactly what `sponsor_availability` returns. Slots are priced **per month**;
+ * there is no weekly price in the schema and there never was. This component
+ * used to offer a weekly plan and print `weekly_cents`, which does not exist —
+ * so the headline price, the plan toggle and the booking email all read `$NaN`.
+ */
 interface Slot {
   slot_id: number;
   rail: 'left' | 'right';
   rank: number;
-  weekly_cents: number;
   monthly_cents: number;
   taken: boolean;
   free_at: string | null;
 }
-
-const usd = (cents: number) => `$${Math.round(cents / 100)}`;
 const RANK_WORD: Record<number, string> = { 1: 'top', 2: 'second' };
 
 function positionLabel(s: Slot) {
@@ -44,7 +48,6 @@ export default function SponsorSlots() {
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
-  const [plan, setPlan] = useState<'weekly' | 'monthly'>('weekly');
   const [copied, setCopied] = useState(false);
 
   // Optional — only here so the email arrives complete and the preview is real.
@@ -70,16 +73,20 @@ export default function SponsorSlots() {
   const chain = faviconChain(url);
 
   function mailtoFor(s: Slot) {
-    const cents = plan === 'weekly' ? s.weekly_cents : s.monthly_cents;
-    const subject = `Sponsor slot: ${positionLabel(s)} (${usd(cents)} / ${plan === 'weekly' ? 'week' : 'month'})`;
+    // A price that will not format is left out of the email entirely rather
+    // than sent to a prospective sponsor as a broken number.
+    const price = usd(s.monthly_cents);
+    const subject = price
+      ? `Sponsor slot: ${positionLabel(s)} (${price} / month)`
+      : `Sponsor slot: ${positionLabel(s)}`;
     const body = [
       'Hi Meris,',
       '',
       "I'd like to book a sponsor slot on The Death of SaaS.",
       '',
       `Slot:      ${positionLabel(s)}`,
-      `Duration:  ${plan === 'weekly' ? '1 week' : '1 month'}`,
-      `Price:     ${usd(cents)}`,
+      'Duration:  1 month',
+      `Price:     ${price ?? '(please confirm)'}`,
       '',
       `Tool name: ${name || '(your tool name)'}`,
       `One-liner: ${tagline || '(one short line, up to 80 characters)'}`,
@@ -161,13 +168,16 @@ export default function SponsorSlots() {
               </div>
 
               <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2">
-                <span className="tnum font-display text-[28px] leading-none text-primary">
-                  {usd(s.weekly_cents)}
-                </span>
-                <span className="font-mono text-[11px] text-faint">/ week</span>
-                <span className="font-mono text-[11px] text-faint">
-                  · {usd(s.monthly_cents)} / month
-                </span>
+                {usd(s.monthly_cents) ? (
+                  <>
+                    <span className="tnum font-display text-[28px] leading-none text-primary">
+                      {usd(s.monthly_cents)}
+                    </span>
+                    <span className="font-mono text-[11px] text-faint">/ month</span>
+                  </>
+                ) : (
+                  <span className="font-mono text-[13px] text-faint">price on request</span>
+                )}
               </div>
 
               <div className="mt-2.5 inline-flex items-center gap-1 font-mono text-[10.5px] text-faint">
@@ -207,33 +217,10 @@ export default function SponsorSlots() {
           <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_11rem]">
             <div className="min-w-0">
               <div className="label">how long</div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {(['weekly', 'monthly'] as const).map((p) => {
-                  const cents = p === 'weekly' ? open.weekly_cents : open.monthly_cents;
-                  const active = plan === p;
-                  return (
-                    <button
-                      key={p}
-                      onClick={() => setPlan(p)}
-                      aria-pressed={active}
-                      className={[
-                        'rounded-lg border px-3.5 py-2 text-left transition-colors',
-                        active ? 'border-primary bg-primary/10' : 'border-hair bg-card hover:border-hair-strong',
-                      ].join(' ')}
-                    >
-                      <span className="block font-mono text-[10px] uppercase tracking-wider text-faint">
-                        {p === 'weekly' ? '1 week' : '4 weeks'}
-                      </span>
-                      <span className="tnum text-[15px] font-semibold text-on-surface">{usd(cents)}</span>
-                      {p === 'monthly' && (
-                        <span className="ml-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-primary">
-                          save 25%
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+              <p className="mt-2 text-[13.5px] leading-relaxed text-on-surface-variant">
+                Slots run for one month at a time, renewable. There is no contract and no
+                auto-renewal — when the month is up the card comes down unless you say otherwise.
+              </p>
 
               <div className="label mt-6">what you get</div>
               <ul className="mt-2 flex flex-col gap-2">

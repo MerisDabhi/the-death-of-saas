@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { RailSlot, SlotPrice } from '../lib/sponsors';
+import { usd } from '../lib/sponsors';
 
 /** Favicon chain, same three sources the rest of the site uses. */
 function railLogoSources(domain: string | null): string[] {
@@ -41,7 +42,7 @@ function SponsorLogo({ domain, name }: { domain: string | null; name: string }) 
   );
 }
 
-const CARD = 'w-44 h-36 rounded-xl flex flex-col p-4 no-underline transition-all border';
+const CARD = 'w-44 rounded-xl flex flex-col no-underline transition-all border';
 
 export default function SponsorRailIsland({
   side,
@@ -107,7 +108,7 @@ export default function SponsorRailIsland({
               href={s.url}
               target="_blank"
               rel="sponsored noopener noreferrer"
-              className={`${CARD} group items-start justify-start gap-2.5 border-hair bg-card hover:border-hair-strong hover:shadow-lift`}
+              className={`${CARD} group h-36 items-start justify-start gap-2.5 border-hair bg-card p-4 hover:border-hair-strong hover:shadow-lift`}
             >
               <div className="flex w-full items-center gap-2">
                 <SponsorLogo domain={s.logo_domain} name={s.name} />
@@ -124,33 +125,60 @@ export default function SponsorRailIsland({
           );
         }
 
-        const price = prices[s.slot_id];
+        // `usd` returns null rather than "$NaN" when the price is missing, so
+        // the card falls back to copy that promises nothing instead.
+        const price = usd(prices[s.slot_id]?.monthly_cents);
         const accent = s.slot_id === firstOpen;
+
+        // The loud card is a pitch and gets the price; the quiet ones are a
+        // single muted line, so three empty slots do not shout three times.
+        if (!accent) {
+          return (
+            <a
+              key={s.slot_id}
+              href="/sponsor"
+              className={`${CARD} items-center justify-center gap-1.5 border-dashed border-hair px-3 py-3 text-center text-faint hover:border-hair-strong hover:text-on-surface-variant`}
+            >
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em]">open slot</span>
+              {price && <span className="font-mono text-[10px] opacity-70">{price}/mo</span>}
+            </a>
+          );
+        }
+
         return (
           <a
             key={s.slot_id}
             href="/sponsor"
-            className={[
-              CARD,
-              'items-center justify-center text-center gap-2',
-              accent
-                ? 'border-primary/40 bg-primary/[0.06] text-primary hover:bg-primary/10'
-                : 'border-dashed border-hair text-faint hover:border-hair-strong hover:text-on-surface-variant',
-            ].join(' ')}
+            className={`${CARD} group gap-3 border-primary/35 bg-primary/[0.06] p-4 text-left hover:border-primary/60 hover:bg-primary/[0.09] hover:shadow-lift`}
           >
-            <span className="material-symbols-outlined text-[20px]">
-              {accent ? 'campaign' : 'add'}
-            </span>
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider">
-              {accent ? 'Your tool here' : 'Open slot'}
-            </span>
-            <span className="font-mono text-[10px] opacity-70">
-              {price
-                ? `From $${Math.round(price.weekly_cents / 100)} / week`
-                : accent
-                  ? 'Reach 40k builders'
-                  : 'Book a slot'}
-            </span>
+            <div>
+              <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-primary">
+                this slot is free
+              </span>
+              <p className="mt-1.5 font-display text-[17px] leading-[1.15] text-on-surface">
+                Your tool, here.
+              </p>
+              <p className="mt-1.5 text-[11.5px] leading-snug text-on-surface-variant">
+                Beside every verdict, for people auditing their stack.
+              </p>
+            </div>
+
+            <div className="flex items-end justify-between gap-2 border-t border-primary/20 pt-2.5">
+              {price ? (
+                <span className="flex items-baseline gap-1">
+                  <span className="tnum font-display text-[20px] leading-none text-on-surface">
+                    {price}
+                  </span>
+                  <span className="font-mono text-[9px] text-faint">/mo</span>
+                </span>
+              ) : (
+                <span className="font-mono text-[10px] text-faint">see prices</span>
+              )}
+              <span className="inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-primary">
+                book
+                <span className="transition-transform group-hover:translate-x-0.5">&rarr;</span>
+              </span>
+            </div>
           </a>
         );
       })}

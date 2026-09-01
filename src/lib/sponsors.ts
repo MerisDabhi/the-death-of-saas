@@ -12,10 +12,21 @@ export interface RailSlot {
   ends_at: string | null;
 }
 
+/**
+ * One row of `sponsor_availability`. These field names are the RPC's, verified
+ * against the function signature — **there is no weekly price anywhere in the
+ * schema**. The UI used to declare a `weekly_cents` here and print it; because
+ * RPC results are cast rather than parsed, TypeScript could not catch that the
+ * column does not exist, and every price on the site rendered as `$NaN`.
+ * Sponsorship is priced per month, which is what `sponsor_slots` actually holds.
+ */
 export interface SlotPrice {
   slot_id: number;
-  weekly_cents: number;
+  rail: 'left' | 'right';
+  rank: number;
   monthly_cents: number;
+  taken: boolean;
+  free_at: string | null;
 }
 
 // The rail renders twice on every one of ~900 pages, so both lookups are
@@ -42,7 +53,7 @@ export async function getRailSlots(): Promise<RailSlot[]> {
   return railCache;
 }
 
-/** Slot pricing, used for the "from $X / week" hint on unsold slots. */
+/** Slot pricing, used for the "from $X / month" hint on unsold slots. */
 export async function getSlotPrices(): Promise<Record<number, SlotPrice>> {
   if (priceCache) return priceCache;
   const map: Record<number, SlotPrice> = {};
@@ -57,6 +68,22 @@ export async function getSlotPrices(): Promise<Record<number, SlotPrice>> {
   return priceCache;
 }
 
-export function centsToUsd(cents: number): string {
-  return `$${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+/**
+ * Cents to a dollar string, or `null` when there is no usable number.
+ *
+ * Every price on this site goes through here. It returns null rather than a
+ * string precisely so a missing or malformed price cannot reach the page: the
+ * caller has to decide what to show instead, and `$NaN` stops being reachable.
+ */
+export function usd(cents: number | null | undefined): string | null {
+  if (typeof cents !== 'number' || !Number.isFinite(cents) || cents < 0) return null;
+  return `$${Math.round(cents / 100).toLocaleString('en-US')}`;
+}
+
+/** The cheapest active slot, for "from $X / month" copy. Null if unknown. */
+export function fromPrice(prices: Record<number, SlotPrice>): string | null {
+  const cents = Object.values(prices)
+    .map((p) => p.monthly_cents)
+    .filter((c): c is number => typeof c === 'number' && Number.isFinite(c) && c > 0);
+  return cents.length ? usd(Math.min(...cents)) : null;
 }
