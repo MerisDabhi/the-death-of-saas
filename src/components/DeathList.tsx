@@ -34,6 +34,22 @@ function readParams() {
   return new URLSearchParams(window.location.search);
 }
 
+/**
+ * URL params are hand-typed and shared, so they get matched case-insensitively
+ * against the values that actually exist. An unrecognised one is dropped rather
+ * than applied: `?verdict=killed` used to set the filter to a string no row can
+ * equal, which rendered "no casualties" over a full dataset with nothing on
+ * screen to explain why.
+ */
+function pick<T extends string>(raw: string | null, allowed: readonly T[]): T | null {
+  if (!raw) return null;
+  const hit = allowed.find((v) => v.toLowerCase() === raw.trim().toLowerCase());
+  return hit ?? null;
+}
+
+const VERDICTS = ['KILLED', 'WOUNDED', 'SURVIVED'] as const;
+const VIEWS = ['rows', 'cards'] as const;
+
 function brutality(a: App) {
   const w = a.verdict === 'KILLED' ? 3 : a.verdict === 'WOUNDED' ? 2 : 1;
   return w * 1000 + a.price;
@@ -48,16 +64,17 @@ export default function DeathList({
   lockCategory,
   lockCompany,
 }: Props) {
-  const params = readParams();
-
-  const [query, setQuery] = useState(params.get('q') ?? '');
-  const [category, setCategory] = useState<string | null>(lockCategory ?? params.get('cat'));
-  const [verdict, setVerdict] = useState<Verdict | 'ALL'>(
-    (params.get('verdict') as Verdict) || 'ALL'
-  );
-  const [company, setCompany] = useState<string | null>(lockCompany ?? params.get('co'));
-  const [sort, setSort] = useState<SortKey>((params.get('sort') as SortKey) || 'brutal');
-  const [view, setView] = useState<View>((params.get('view') as View) || 'rows');
+  // These start at their defaults on both the server and the client's first
+  // render, and the URL is applied in an effect below. Reading the query string
+  // during render made the client's first paint disagree with the server's HTML
+  // on any filtered URL, which is a hydration mismatch (React error #418).
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<string | null>(lockCategory ?? null);
+  const [verdict, setVerdict] = useState<Verdict | 'ALL'>('ALL');
+  const [company, setCompany] = useState<string | null>(lockCompany ?? null);
+  const [sort, setSort] = useState<SortKey>('brutal');
+  const [view, setView] = useState<View>('rows');
+  const [hydrated, setHydrated] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [placeholder, setPlaceholder] = useState('Search 500+ tools…');
   const [cursor, setCursor] = useState(-1);
@@ -110,9 +127,44 @@ export default function DeathList({
     setPicked((p) => (p.includes(slug) ? p.filter((s) => s !== slug) : [...p, slug].slice(-4)));
   }, []);
 
-  // ---- URL sync ------------------------------------------------------
+  // ---- URL → state, once, after hydration -----------------------------
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    const p = readParams();
+    const q = p.get('q');
+    if (q) setQuery(q);
+
+    const v = pick(p.get('verdict'), VERDICTS);
+    if (v) setVerdict(v);
+
+    const sk = pick(p.get('sort'), Object.keys(SORT_LABEL) as SortKey[]);
+    if (sk) setSort(sk);
+
+    const vw = pick(p.get('view'), VIEWS);
+    if (vw) setView(vw);
+
+    if (!lockCategory) {
+      const c = pick(
+        p.get('cat'),
+        categories.map((x) => x.name)
+      );
+      if (c) setCategory(c);
+    }
+    if (!lockCompany) {
+      const co = pick(
+        p.get('co'),
+        Array.from(new Set(apps.map((a) => a.company)))
+      );
+      if (co) setCompany(co);
+    }
+    setHydrated(true);
+    // Deliberately once: this seeds state from the URL, and the effect below
+    // owns the URL from then on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ---- state → URL ----------------------------------------------------
+  useEffect(() => {
+    if (typeof window === 'undefined' || !hydrated) return;
     const p = new URLSearchParams();
     if (query) p.set('q', query);
     if (category && !lockCategory) p.set('cat', category);
@@ -123,7 +175,7 @@ export default function DeathList({
     const qs = p.toString();
     const next = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     window.history.replaceState({}, '', next);
-  }, [query, category, verdict, company, sort, view, lockCategory, lockCompany]);
+  }, [hydrated, query, category, verdict, company, sort, view, lockCategory, lockCompany]);
 
   useEffect(() => setLimit(PAGE), [query, category, verdict, company, sort]);
 
@@ -762,7 +814,7 @@ function Card({ app, votes, voted, busy, onVote, picked, onPick }: ItemProps) {
     <a
       data-row
       href={`/app/${app.slug}`}
-      className="card-i group flex flex-col gap-3 p-4 no-underline outline-none focus:border-primary/60"
+      className="card-i group flex min-w-0 flex-col gap-3 p-4 no-underline outline-none focus:border-primary/60"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">

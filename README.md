@@ -9,7 +9,8 @@ Built with **Astro + React islands + Tailwind** — static-first for fast loads,
 ## Stack
 
 - **Astro 5** — static site generation, zero JS by default
-- **React 18** — interactive islands only (`DeathList`, `CompareTool`, `VoteButton`, `ObsoleteCounter`)
+- **React 18** — interactive islands only (`DeathList`, `CompareTool`, `VoteButton`,
+  `SponsorRailIsland`, `SponsorSlots`, and the `/live` dashboard)
 - **Tailwind CSS 3** — all colour comes from CSS variables in `src/styles/global.css`
 - **Supabase** — the live dataset, votes, and submission queue
 - Fonts: Instrument Serif (display) + Inter (UI) + Geist Mono (data/labels)

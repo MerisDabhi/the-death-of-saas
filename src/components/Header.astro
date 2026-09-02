@@ -43,8 +43,11 @@ function isActive(href: string) {
       </span>
     </a>
 
-    <!-- desktop nav -->
-    <nav class="ml-4 hidden lg:flex items-center gap-1" aria-label="Primary">
+    <!-- Desktop nav appears at xl, not lg. At 1024 the bar wants 1016px of
+         brand + six nav items + icon buttons + CTA inside 944px of usable
+         width, so the whole page scrolled sideways on every route. Between
+         1024 and 1279 the drawer below carries the same links. -->
+    <nav class="ml-4 hidden xl:flex items-center gap-1" aria-label="Primary">
       {
         nav.map((n) => (
           <a
@@ -66,7 +69,7 @@ function isActive(href: string) {
     <div class="ml-auto flex items-center gap-2">
       <!-- live ticker: purely decorative status pill -->
       <span
-        class="hidden xl:inline-flex items-center gap-2 rounded-full border border-hair px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest text-faint"
+        class="hidden min-[1450px]:inline-flex items-center gap-2 rounded-full border border-hair px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest text-faint"
       >
         <span class="pulse-dot h-1.5 w-1.5 rounded-full bg-killed"></span>
         tracking live
@@ -110,7 +113,7 @@ function isActive(href: string) {
         aria-label="Open menu"
         aria-expanded="false"
         aria-controls="mobile-nav"
-        class="grid h-9 w-9 place-items-center rounded-lg border border-hair text-on-surface-variant lg:hidden"
+        class="grid h-9 w-9 place-items-center rounded-lg border border-hair text-on-surface-variant xl:hidden"
       >
         <span class="material-symbols-outlined text-[19px]">menu</span>
       </button>
@@ -120,7 +123,7 @@ function isActive(href: string) {
   <!-- mobile drawer -->
   <nav
     id="mobile-nav"
-    class="hidden border-t border-hair bg-background px-margin-mobile pb-4 pt-2 lg:hidden"
+    class="hidden border-t border-hair bg-background px-margin-mobile pb-4 pt-2 xl:hidden"
     aria-label="Mobile"
   >
     {
