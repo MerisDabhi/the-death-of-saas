@@ -91,9 +91,12 @@ export default function SponsorRailIsland({
       // 1400px, not Tailwind's 2xl (1536px): a 1440/1512 laptop at 100% zoom
       // sits just under 2xl, which hid the rails on the most common desktop
       // width there is. Below 1400 there is no honest room beside the content.
+      // Explicit column placement, because <astro-island> is display:contents —
+      // when this component returns null it contributes no grid item at all, and
+      // auto-placement then slides the page content into a 11rem rail track.
       className={[
         'hidden min-[1400px]:flex flex-col gap-3 w-44 shrink-0 sticky top-24 self-start',
-        side === 'left' ? 'items-end' : 'items-start',
+        side === 'left' ? 'items-end min-[1400px]:col-start-1' : 'items-start min-[1400px]:col-start-3',
       ].join(' ')}
       aria-label={`${side} sponsor rail`}
     >

@@ -26,17 +26,23 @@ npm run preview # preview the built site
 
 ## Design system — "Cold Archive"
 
-Dark-first editorial. Near-black canvas, bone ink, one acid-lime accent, and three fixed verdict
+Dark-first editorial. Near-black canvas, bone ink, one signal-green accent, and three fixed verdict
 colours. Everything is driven by CSS custom properties so the light ("paper archive") theme is a
-single class flip on `<html>`:
+single class flip on `<html>`. `src/styles/global.css` is the source of truth — the values below
+are a summary of it, so check there before quoting a hex:
 
 | token | dark | light |
 | --- | --- | --- |
 | `--c-background` | `#08090B` | `#FAFAF7` |
 | `--c-card` | `#14171B` | `#FFFFFF` |
 | `--c-on-surface` | `#ECEEF1` | `#0C0D0F` |
-| `--c-primary` | `#E9FF5A` | `#5A6E00` |
-| `--c-killed` / `--c-wounded` / `--c-survived` | `#FF4438` / `#FFB63D` / `#35D6A4` | darkened equivalents |
+| `--c-primary` | `#33E667` | `#00843A` |
+| `--c-badge-yes` / `--c-badge-kinda` / `--c-badge-no` | the three verdict fills | darkened equivalents |
+
+One caveat worth knowing before you reach for the accent: in the dark theme `--c-primary` and
+`--c-badge-yes` are **the same green**. Anything painted with the accent therefore reads as a YES
+verdict at a glance, so reserve it for actions and keep verdict colour on verdicts — two adjacent
+figures in accent and badge-yes look like a rendering mistake rather than a distinction.
 
 Rules of thumb when extending it:
 

@@ -76,7 +76,7 @@ export default function DeathList({
   const [view, setView] = useState<View>('rows');
   const [hydrated, setHydrated] = useState(false);
   const [limit, setLimit] = useState(PAGE);
-  const [placeholder, setPlaceholder] = useState('Search 500+ tools…');
+  const [placeholder, setPlaceholder] = useState(`Search ${apps.length.toLocaleString()} tools…`);
   const [cursor, setCursor] = useState(-1);
   const [showAllCats, setShowAllCats] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -396,9 +396,8 @@ export default function DeathList({
       </div>
 
       <p className="-mt-2 text-center font-mono text-[10.5px] text-faint">
-        Every verdict below carries the reason it was given.{' '}
-        <a href="/methodology" className="text-on-surface-variant no-underline hover:text-on-surface">
-          How we decide →
+        <a href="/methodology" className="no-underline hover:text-on-surface">
+          How a verdict is decided →
         </a>
       </p>
 
@@ -757,11 +756,10 @@ function Row({ app, index, votes, voted, busy, onVote, picked, onPick }: ItemPro
     <a
       data-row
       href={`/app/${app.slug}`}
-      className="card-i group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 no-underline
-        outline-none focus:border-primary/60 sm:grid-cols-[2rem_auto_minmax(0,1fr)_auto_auto] sm:gap-4 sm:px-4
-        md:grid-cols-[2rem_auto_minmax(0,0.85fr)_minmax(0,1.35fr)_auto_auto]"
+      className="card-i group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 no-underline
+        outline-none focus:border-primary/60 sm:grid-cols-[2rem_auto_minmax(0,1fr)_auto_auto] sm:gap-x-4 sm:px-4"
     >
-      <span className="tnum hidden font-mono text-[11px] text-faint sm:block">
+      <span className="tnum hidden self-center font-mono text-[11px] text-faint sm:block">
         {String(index + 1).padStart(3, '0')}
       </span>
       <Logo app={app} />
@@ -777,20 +775,6 @@ function Row({ app, index, votes, voted, busy, onVote, picked, onPick }: ItemPro
           <span className="sm:hidden">· {app.price === 0 ? 'free' : `$${app.price}`}</span>
         </div>
       </div>
-      <div className="hidden min-w-0 md:block">
-        {/* who shipped it, when, and what it was — the evidence line. Wrapped
-            rather than truncated: the named launch is the specific half, and a
-            column of identical-looking reasons is what a truncated one gives. */}
-        <div className="clamp-2 font-mono text-[11px] text-faint">
-          <span className="text-on-surface-variant">{app.company}</span> · {app.date.slice(0, 7)} ·{' '}
-          {app.threat}
-        </div>
-        {/* the reason, not just the trigger — a bare badge is worth nothing.
-            The consequence half stands alone; the mechanism is on the tool page. */}
-        <div className="clamp-3 mt-0.5 text-[12.5px] leading-snug text-on-surface-variant">
-          {why.consequence}
-        </div>
-      </div>
       <Price price={app.price} />
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <VerdictTag v={app.verdict} small />
@@ -799,10 +783,17 @@ function Row({ app, index, votes, voted, busy, onVote, picked, onPick }: ItemPro
         </span>
         <VoteBtn votes={votes} voted={voted} busy={busy} onClick={(e) => onVote(e, app.slug)} />
       </div>
-      {/* below md there is no reason column, so it gets a full-width row of its
-          own rather than being squeezed between the name and the badge */}
-      <div className="col-span-3 text-[12px] leading-snug text-on-surface-variant sm:col-span-5 md:hidden">
-        {why.consequence}
+      {/* The reasoning spans the whole row rather than sharing width with the
+          name and the badges. In a column it wrapped to four lines and got
+          clamped mid-sentence, which defeats the point of showing it at all. */}
+      <div className="col-span-3 min-w-0 sm:col-span-5 sm:col-start-1">
+        <div className="truncate font-mono text-[11px] text-faint">
+          <span className="text-on-surface-variant">{app.company}</span> · {app.date.slice(0, 7)} ·{' '}
+          {app.threat}
+        </div>
+        <div className="mt-0.5 text-[12.5px] leading-snug text-on-surface-variant">
+          {why.consequence}
+        </div>
       </div>
     </a>
   );

@@ -26,7 +26,7 @@ const { class: extra = '', inner = 'max-w-content' } = Astro.props as Props;
   ]}
 >
   <SponsorRail side="left" />
-  <div class:list={['mx-auto w-full min-w-0', inner]}>
+  <div class:list={['mx-auto w-full min-w-0 min-[1400px]:col-start-2', inner]}>
     <slot />
   </div>
   <SponsorRail side="right" />

@@ -9,6 +9,14 @@ const apps = await getApps();
 const categories = CATEGORIES.map((c) => ({ name: c.name, icon: c.icon, color: c.color }))
   .filter((c) => apps.some((a) => a.category === c.name));
 
+// Counted from the dataset at build time, not asserted. The hero used to be a
+// headline over ~110px of empty space; this is the proof that belongs there.
+const replaceable = apps.filter((a) => a.verdict === 'KILLED').length;
+const atRisk = apps
+  .filter((a) => a.verdict !== 'SURVIVED')
+  .reduce((sum, a) => sum + a.price, 0);
+const withFreePath = apps.filter((a) => a.alternatives.some((x) => x.free)).length;
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Dataset',
@@ -26,26 +34,44 @@ const jsonLd = {
       <div class="grid-bg pointer-events-none absolute inset-x-0 top-0 h-[260px]" aria-hidden="true"></div>
 
       <div
-        class="relative mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-margin-mobile py-14 text-center md:py-16"
+        class="relative mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-margin-mobile pb-10 pt-14 text-center md:pb-12 md:pt-16"
       >
         <h1 class="text-balance font-display text-display-xl text-on-surface">
           Can AI replace <span class="blank" aria-label="any tool"><i></i></span>?
         </h1>
 
-        <p class="font-mono text-[13px] leading-relaxed text-on-surface-variant">
-          {apps.length.toLocaleString()} apps. One question each: can AI build you a replacement
-          today, or is it still worth paying for?
+        <p class="max-w-xl text-pretty font-mono text-[13px] leading-relaxed text-on-surface-variant">
+          {apps.length.toLocaleString()} tools, one question each — and every answer shows the
+          reason it was given.
         </p>
+
+        <!-- three counted figures, so the fold carries evidence instead of air -->
+        <dl class="flex flex-wrap items-stretch justify-center gap-px overflow-hidden rounded-xl border border-hair bg-hair">
+          {
+            [
+              [replaceable.toLocaleString(), 'AI can replace', 'var(--c-badge-yes)'],
+              [`$${atRisk.toLocaleString()}`, 'per month at risk', 'var(--c-on-surface)'],
+              [withFreePath.toLocaleString(), 'have a free way out', 'var(--c-on-surface)'],
+            ].map(([n, label, tone]) => (
+              <div class="min-w-[8.5rem] flex-1 bg-background px-5 py-3.5">
+                <dt class="tnum font-display text-[24px] leading-none" style={`color: rgb(${tone})`}>
+                  {n}
+                </dt>
+                <dd class="label mt-1.5 whitespace-nowrap">{label}</dd>
+              </div>
+            ))
+          }
+        </dl>
       </div>
     </section>
 
     <!-- =========================================================== list -->
     <div
       id="list"
-      class="mx-auto grid w-full max-w-[1600px] scroll-mt-20 grid-cols-1 items-start gap-8 px-margin-mobile pb-24 pt-12 md:px-margin-desktop min-[1400px]:grid-cols-[11rem_minmax(0,1fr)_11rem]"
+      class="mx-auto grid w-full max-w-[1600px] scroll-mt-20 grid-cols-1 items-start gap-8 px-margin-mobile pb-24 pt-4 md:px-margin-desktop min-[1400px]:grid-cols-[11rem_minmax(0,1fr)_11rem]"
     >
       <SponsorRail side="left" />
-      <div class="mx-auto w-full min-w-0 max-w-5xl">
+      <div class="mx-auto w-full min-w-0 max-w-5xl min-[1400px]:col-start-2">
         <DeathList apps={apps} categories={categories} client:load />
       </div>
       <SponsorRail side="right" />
